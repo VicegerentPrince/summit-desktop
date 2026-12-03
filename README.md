@@ -1,9 +1,9 @@
-# Summit desktop
+# Summit for KDE Plasma
 
 A fast, glassy KDE Plasma 6 desktop and terminal setup for Fedora. Everything is user-level (no root),
 re-runnable, and measured: a new terminal shows its prompt in about 5 ms.
 
-[Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases)
+[Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases) · [KDE Store](https://store.kde.org/u/vicegerent-prince)
 
 ![The Summit desktop: glass cards over a mountain photo, with a teal panel](docs/desktop.jpg)
 
