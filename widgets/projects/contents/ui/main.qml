@@ -76,16 +76,19 @@ PlasmoidItem {
             root.fetchedAt = root.nowSec
         } catch (e) { }
     }
-    // A new name for every ask: the engine holds on to a source for a moment after it is dropped, so
-    // asking for the same name again would not run it.
+    // Asks take turns on four names. For a few milliseconds after a source is dropped the engine hands
+    // back its old output instead of running it, so the same name twice in a row may not run; and a
+    // DataSource never forgets a name, so a new one per ask made plasmashell slower by the hour.
     P5Support.DataSource {
         id: asked
         engine: "executable"
         onNewData: (source, data) => { disconnectSource(source); root.take(data["stdout"]) }
     }
+    property int askTurn: 0
     function refresh() {
         root.fetchedAt = Date.now() / 1000
-        asked.connectSource(root.listCommand + " #" + Date.now())
+        root.askTurn = (root.askTurn + 1) % 4
+        asked.connectSource(root.listCommand + " #" + root.askTurn)
     }
 
     P5Support.DataSource {

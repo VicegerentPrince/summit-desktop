@@ -94,6 +94,7 @@ PlasmoidItem {
     property real gpuTemp: 0             // °C while awake; NVIDIA and AMD report it (Intel shares the CPU's)
     property var gpuLast: null           // Intel: the previous idle counter and when it was read
     property int gpuTick: 0
+    property int gpuTurn: 0              // which of four source names the next load ask uses
     property int gpuIdleReads: 0
     property double gpuQuietUntil: 0
     property bool gpuLoading: false
@@ -132,10 +133,13 @@ PlasmoidItem {
             gpuLast = { t: now, idle: idle }
             return
         }
-        // NVIDIA: every other reading (four seconds), unless it is being left alone to sleep
+        // NVIDIA: every other reading (four seconds), unless it is being left alone to sleep. The asks
+        // take turns on four names: a DataSource never forgets a source name, so a new one per ask
+        // made plasmashell slower by the hour.
         if (kv.vendor === "nvidia" && !gpuLoading && Date.now() >= gpuQuietUntil && gpuTick++ % 2 === 0) {
             gpuLoading = true
-            gpuLoad.connectSource(gpuTool + " load " + kv.slot + " #" + Date.now())
+            gpuTurn = (gpuTurn + 1) % 4
+            gpuLoad.connectSource(gpuTool + " load " + kv.slot + " #" + gpuTurn)
         }
     }
 

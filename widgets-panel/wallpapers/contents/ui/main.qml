@@ -67,11 +67,18 @@ PlasmoidItem {
 
     function quote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
 
-    // One-shot commands. A serial keeps identical commands distinct so each one really runs.
-    property int serial: 0
+    // One-shot commands. Each run takes the lowest number its command is not using, so identical
+    // commands in flight stay distinct and each one really runs. A number is free again a second after
+    // its run ends: for a few milliseconds the engine would hand back the old output instead of running
+    // it. Numbers are reused because a DataSource never forgets a name, and a new one per run made
+    // plasmashell slower by the hour.
+    property var runs: ({})          // source name: true while it runs, then when it ended
     function run(args, tag) {
-        serial += 1
-        runner.connectSource(wall + " " + args + " #" + tag + ":" + serial)
+        const base = wall + " " + args + " #" + tag + ":", now = Date.now()
+        let n = 0
+        while (runs[base + n] === true || now - (runs[base + n] || 0) < 1000) n++
+        runs[base + n] = true
+        runner.connectSource(base + n)
     }
     P5Support.DataSource {
         id: runner
@@ -79,6 +86,7 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (source, data) => {
             disconnectSource(source)
+            root.runs[source] = Date.now()
             const tag = source.replace(/^.*#([\w.-]+):\d+$/, "$1")
             const out = (data["stdout"] || "").trim()
             const ok = data["exit code"] === 0

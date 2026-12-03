@@ -86,16 +86,19 @@ PlasmoidItem {
         interval: Plasmoid.configuration.refreshMinutes * 60000
         onNewData: (source, d) => root.take(d["stdout"])
     }
-    // A new name for every ask: the engine holds on to a source for a moment after it is dropped, so
-    // asking for the same name again would not run it.
+    // Asks take turns on four names. For a few milliseconds after a source is dropped the engine hands
+    // back its old output instead of running it, so the same name twice in a row may not run; and a
+    // DataSource never forgets a name, so a new one per ask made plasmashell slower by the hour.
     P5Support.DataSource {
         id: asked
         engine: "executable"
         onNewData: (source, d) => { disconnectSource(source); root.take(d["stdout"]) }
     }
+    property int askTurn: 0
     function refresh() {
         root.askedAt = Date.now() / 1000
-        asked.connectSource(root.liveCommand + " #" + Date.now())
+        root.askTurn = (root.askTurn + 1) % 4
+        asked.connectSource(root.liveCommand + " #" + root.askTurn)
     }
     Component.onCompleted: askedAt = Date.now() / 1000
 
