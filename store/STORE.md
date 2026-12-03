@@ -5,7 +5,7 @@ The eight products for https://store.kde.org, with every field of the add form
 to add. Build the files with `store/build.sh` (they land in `dist/`); the pictures are in `store/images/`.
 
 The same for every product:
-- **Version:** `1.2.0`
+- **Version:** `1.3.0`
 - **Link to Source/Code** and **Link to your product homepage:** https://github.com/VicegerentPrince/summit-desktop
 - **Product Logo:** a picture of the product, listed for each one below. The store shows the logo as the
   first picture, and Plasma's "Get New" windows use it as the thumbnail.
@@ -25,7 +25,7 @@ stays blank.
 ## 1. Summit Desktop
 
 - **Category:** Various Plasma 6 Improvements
-- **File:** `summit-desktop-1.2.0.tar.gz`
+- **File:** `summit-desktop-1.3.0.tar.gz`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, dotfiles, kitty, zsh, glass, wallpaper, fedora
@@ -68,7 +68,7 @@ Source and issues: https://github.com/VicegerentPrince/summit-desktop
 ## 2. Summit Vitals
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-vitals-1.2.0.plasmoid`
+- **File:** `summit-vitals-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, system-monitor, cpu, temperature, glass
@@ -95,7 +95,7 @@ The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https
 ## 3. Summit Claude Usage
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-claude-usage-1.2.0.plasmoid`
+- **File:** `summit-claude-usage-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, claude, claude-code, glass
@@ -106,6 +106,8 @@ The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https
 
 ```text
 Shows how much of your Claude plan's weekly allowance and 5-hour window you have used, and when each resets, with bars that turn amber at 70% and red at 90% (both set on its Readings page). On a plan without a 5-hour limit, such as a verified Ultra account, the week fills the card.
+
+Several Claude accounts? With cca (https://github.com/VicegerentPrince/claude-code-accounts) the card shows every account: scroll over it for the next one, or make it taller for a list. Its settings pick the layout and which account stays on top.
 
 How it gets the numbers: Claude Code passes its plan limits to its status line. The widget includes a status line script that shows model, folder, git branch, context and limits in Claude Code, and saves the figures to ~/.cache/summit/claude-usage.json for the card. Nothing is fetched from the network and no credentials are read.
 
@@ -119,7 +121,7 @@ Not affiliated with or endorsed by Anthropic. The glass is Liquid Glass by Jack 
 ## 4. Summit Projects
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-projects-1.2.0.plasmoid`
+- **File:** `summit-projects-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, git, developer, projects, glass
@@ -141,7 +143,7 @@ Needs git. The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL
 ## 5. Summit GitHub
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-github-1.2.0.plasmoid`
+- **File:** `summit-github-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, github, ci, pull-requests, glass
@@ -165,7 +167,7 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 ## 6. Summit Wallpapers
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-wallpapers-1.2.0.plasmoid`
+- **File:** `summit-wallpapers-1.3.0.plasmoid`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, wallpaper, wallhaven, panel
@@ -209,7 +211,7 @@ A cool, low-glare dark scheme: graphite surfaces (#171c23, #1d232c, #28313d), so
 ## 8. Summit Glass (Plasma style)
 
 - **Category:** Plasma Themes
-- **File:** `summit-glass-1.2.0.tar.gz`
+- **File:** `summit-glass-1.3.0.tar.gz`
 - **Original or Modification:** leave blank
 - **Licence:** LGPLv2
 - **Tags:** plasma-style, glass, translucent, blur, panel, breeze

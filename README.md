@@ -91,12 +91,12 @@ Each of these works without the rest of the setup. Download it from the
 
 | | file | how |
 |---|---|---|
-| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.2.0.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel. |
+| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.0.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel. |
 | **Summit** colour scheme | `Summit.colors` | System Settings › Colours › Install from File |
-| **Summit Glass** Plasma style | `summit-glass-1.2.0.tar.gz` | System Settings › Plasma Style › Install from File |
+| **Summit Glass** Plasma style | `summit-glass-1.3.0.tar.gz` | System Settings › Plasma Style › Install from File |
 
 The release also carries the Clock, Calendar, Weather, Music and Timer cards with Summit's changes
-(`summit-timer-1.2.0.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
+(`summit-timer-1.3.0.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
 version of that card.
 
 [Summit Vitals](https://store.kde.org/p/2377656) and the [whole desktop](https://store.kde.org/p/2377643)
@@ -131,7 +131,7 @@ Then log out and back in once.
   folders; `welcome off` hides the welcome card.
 
 Every file the installer would overwrite is first copied to `~/.local/state/summit/backup-<time>/`.
-`./install.sh` is safe to run again; it changes nothing that is already right.
+`./install.sh` is safe to run again; it changes nothing that is already right. A `kitty.conf` of your own (one without `include summit.conf`) is kept; `SUMMIT_REPLACE_KITTY=1 ./install.sh` replaces it, with a backup. Kitty's shortcuts (`Ctrl+Alt+T`, `Meta+Return`) are only set where no other action holds them.
 
 `--layout` also starts a small watcher, so the cards stay in place on a new monitor or scale. It
 sleeps until a screen changes and leaves anything you arranged by hand alone.
