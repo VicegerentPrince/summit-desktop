@@ -1,14 +1,16 @@
 # KDE Store listings
 
 The eight products for https://store.kde.org, with every field of the add form
-(https://store.kde.org/product/add). Summit Desktop and Summit Vitals are live; the other six are ready
-to add. Build the files with `store/build.sh` (they land in `dist/`); the pictures are in `store/images/`.
+(https://store.kde.org/product/add). All eight are live. Build the files with `store/build.sh` (they land in `dist/`); the pictures are in `store/images/`.
 
 The same for every product:
 - **Version:** `1.3.0`
 - **Link to Source/Code** and **Link to your product homepage:** https://github.com/VicegerentPrince/summit-desktop
-- **Product Logo:** a picture of the product, listed for each one below. The store shows the logo as the
-  first picture, and Plasma's "Get New" windows use it as the thumbnail.
+- **Product Logo:** a picture of the product, listed for each one below. Plasma's "Get New" windows use it
+  as the thumbnail. The page itself opens on the first gallery picture, so that one shows the product in use.
+- **Tags:** at most 5; the store refuses a sixth.
+- **Files:** after saving, upload the file under Files, tick the terms box, and set its version to match.
+  A Plasma style's file also asks which Plasma it is for: Plasma 6.
 - **Plasma version**, wherever the form asks: 6
 - **Credit for CC-BY licenses**, Facebook, X: leave empty
 
@@ -28,10 +30,10 @@ stays blank.
 - **File:** `summit-desktop-1.3.0.tar.gz`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
-- **Tags:** plasma6, dotfiles, kitty, zsh, glass, wallpaper, fedora
+- **Tags:** plasma6, dotfiles, kitty, zsh, glass
 - **Store page:** https://store.kde.org/p/2377643
 - **Logo:** summit-desktop.jpg
-- **Pictures:** summit-terminal.png, second-screen.jpg, settings.jpg, glass-panel-before-after.png, wallpapers-gallery.png
+- **Pictures:** summit-desktop.jpg, summit-terminal.png, second-screen.jpg, wallpapers-gallery.png, glass-panel-before-after.png
 
 **Description:**
 
@@ -71,10 +73,10 @@ Source and issues: https://github.com/VicegerentPrince/summit-desktop
 - **File:** `summit-vitals-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
-- **Tags:** plasma6, widget, plasmoid, system-monitor, cpu, temperature, glass
+- **Tags:** plasma6, widget, plasmoid, system-monitor, glass
 - **Store page:** https://store.kde.org/p/2377656
 - **Logo:** vitals-card.png
-- **Pictures:** vitals-settings.png, widgets-on-desktop.jpg
+- **Pictures:** widgets-on-desktop.jpg, vitals-card.png, vitals-settings.png
 
 **Description:**
 
@@ -98,9 +100,10 @@ The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https
 - **File:** `summit-claude-usage-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
-- **Tags:** plasma6, widget, plasmoid, claude, claude-code, glass
+- **Tags:** plasma6, widget, claude, claude-code, glass
+- **Store page:** https://store.kde.org/p/2383397
 - **Logo:** claude-card.png
-- **Pictures:** widgets-on-desktop.jpg
+- **Pictures:** widgets-on-desktop.jpg, claude-card.png
 
 **Description:**
 
@@ -124,9 +127,10 @@ Not affiliated with or endorsed by Anthropic. The glass is Liquid Glass by Jack 
 - **File:** `summit-projects-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
-- **Tags:** plasma6, widget, plasmoid, git, developer, projects, glass
+- **Tags:** plasma6, widget, git, developer, glass
+- **Store page:** https://store.kde.org/p/2383398
 - **Logo:** projects-card.png
-- **Pictures:** second-screen.jpg
+- **Pictures:** second-screen.jpg, projects-card.png
 
 **Description:**
 
@@ -146,9 +150,10 @@ Needs git. The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL
 - **File:** `summit-github-1.3.0.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
-- **Tags:** plasma6, widget, plasmoid, github, ci, pull-requests, glass
+- **Tags:** plasma6, widget, github, pull-requests, glass
+- **Store page:** https://store.kde.org/p/2383399
 - **Logo:** github-card.png
-- **Pictures:** links-settings.png, second-screen.jpg
+- **Pictures:** second-screen.jpg, github-card.png, links-settings.png
 
 **Description:**
 
@@ -170,9 +175,10 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 - **File:** `summit-wallpapers-1.3.0.plasmoid`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
-- **Tags:** plasma6, widget, plasmoid, wallpaper, wallhaven, panel
+- **Tags:** plasma6, widget, wallpaper, wallhaven, panel
+- **Store page:** https://store.kde.org/p/2383400
 - **Logo:** wallpapers-gallery.png
-- **Pictures:** summit-desktop.jpg
+- **Pictures:** wallpapers-gallery.png, summit-desktop.jpg
 
 **Description:**
 
@@ -197,8 +203,9 @@ Needs Python 3 with Pillow (Fedora: python3-pillow, Debian/Ubuntu: python3-pil, 
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** colorscheme, dark, teal, graphite
+- **Store page:** https://store.kde.org/p/2383401
 - **Logo:** colours-settings.png
-- **Pictures:** summit-desktop.jpg
+- **Pictures:** colours-settings.png, summit-desktop.jpg
 
 **Description:**
 
@@ -214,9 +221,10 @@ A cool, low-glare dark scheme: graphite surfaces (#171c23, #1d232c, #28313d), so
 - **File:** `summit-glass-1.3.0.tar.gz`
 - **Original or Modification:** leave blank
 - **Licence:** LGPLv2
-- **Tags:** plasma-style, glass, translucent, blur, panel, breeze
+- **Tags:** plasma-style, glass, translucent, blur, panel
+- **Store page:** https://store.kde.org/p/2383402
 - **Logo:** summit-glass-cover.jpg
-- **Pictures:** glass-panel-before-after.png, summit-desktop.jpg
+- **Pictures:** summit-glass-cover.jpg, glass-panel-before-after.png
 
 **Description:**
 

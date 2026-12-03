@@ -99,8 +99,8 @@ The release also carries the Clock, Calendar, Weather, Music and Timer cards wit
 (`summit-timer-1.3.0.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
 version of that card.
 
-[Summit Vitals](https://store.kde.org/p/2377656) and the [whole desktop](https://store.kde.org/p/2377643)
-are also on the KDE Store. `store/build.sh` builds every file above from a clone.
+The [whole desktop](https://store.kde.org/p/2377643), [Vitals](https://store.kde.org/p/2377656), [Claude Usage](https://store.kde.org/p/2383397), [Projects](https://store.kde.org/p/2383398), [GitHub](https://store.kde.org/p/2383399), [Wallpapers](https://store.kde.org/p/2383400), the [colour scheme](https://store.kde.org/p/2383401) and [Summit Glass](https://store.kde.org/p/2383402)
+are also on the KDE Store, so Plasma's Get New windows find them. `store/build.sh` builds every file above from a clone.
 
 ## Install the whole setup
 
