@@ -4,5 +4,7 @@
     <entry name="warnColours" type="Bool"><default>true</default></entry>
     <entry name="warnAt" type="Int"><default>70</default></entry>
     <entry name="alertAt" type="Int"><default>90</default></entry>
+    <entry name="account" type="String"><default></default></entry>
+    <entry name="pages" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

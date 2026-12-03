@@ -42,5 +42,13 @@ KCM.SimpleKCM {
                 + "it, sends nothing anywhere, and saves the figures to "
                 + "~/.cache/summit/claude-usage.json for this card. Not affiliated with Anthropic."
         }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.75
+            text: "Several Claude accounts? With cca (github.com/VicegerentPrince/claude-code-accounts) every "
+                + "account runs this status line and keeps its own figures, and the card shows the "
+                + "account you used last. Make the card taller to list them all."
+        }
     }
 }
