@@ -23,7 +23,7 @@ plasmoid() {   # plasmoid SRC_DIR FILE_NAME
     local src=$1 name=$2 id
     id=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['KPlugin']['Id'])" "$src/metadata.json")
     bash "$ROOT/widgets/assemble.sh" "$src" "$B/$id"
-    (cd "$B/$id" && zip -q -r -X "$OUT/$name-$V.plasmoid" .)
+    (cd "$B/$id" && zip -q -r -X "$OUT/$name-$V.plasmoid" . -x '*__pycache__*')
     echo "  $name-$V.plasmoid"
 }
 plasmoid "$ROOT/widgets/vitals" summit-vitals
@@ -35,7 +35,7 @@ plasmoid "$ROOT/widgets-panel/wallpapers" summit-wallpapers
 bash "$ROOT/widgets/liquidglass.sh" "$B/liquid" >/dev/null
 for card in "$B"/liquid/plasma/plasmoids/*/; do
     name=${card%/}; name=${name##*.}
-    (cd "$card" && zip -q -r -X "$OUT/summit-$name-$V.plasmoid" .)
+    (cd "$card" && zip -q -r -X "$OUT/summit-$name-$V.plasmoid" . -x '*__pycache__*')
     echo "  summit-$name-$V.plasmoid"
 done
 
