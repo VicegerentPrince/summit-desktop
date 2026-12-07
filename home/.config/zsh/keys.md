@@ -27,7 +27,7 @@
 | `↑` / `↓` | history, filtered by what is already typed |
 | `Ctrl+R` | search all history; `Ctrl+R` again narrows to this project, this folder, this terminal |
 | `Ctrl+T` / `Alt+C` | pick a file / go to a folder, fuzzy |
-| `Alt+P` | jump to a project in ~/Documents/Projects |
+| `Alt+P` | jump to a project, the one you worked on last first |
 | `Esc Esc` | put `sudo` in front of the command |
 | `Ctrl+X Ctrl+E` | edit the command in the editor |
 | `Ctrl+Backspace` | delete a word |
@@ -51,6 +51,7 @@
 | `update` | system, Flatpak apps and CLI tools |
 | `1`, `2`, `3` | jump to the projects listed on the welcome card |
 | `welcome` | show the welcome card again (`welcome off` / `welcome on` to hide or restore it) |
+| `welcome folders ~/code` | where the welcome card and `Alt+P` find projects (`welcome folders` alone says where, `welcome folders reset` goes back to ~/Documents/Projects) |
 | `keys` | this page |
 
 ## Editor (nano)

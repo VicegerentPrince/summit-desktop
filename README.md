@@ -70,7 +70,8 @@ Full videos, 16 to 32 seconds at 60 fps (mp4 downloads of 2 to 6 MB, GitHub does
 
 **Terminal** ([kitty](https://sw.kovidgoyal.net/kitty/) + zsh)
 - Welcome card in each new window: the current wallpaper, a greeting, your three most recent
-  projects (type `1`, `2` or `3` to jump there) and a tip. Pure zsh, about 2 ms.
+  projects (type `1`, `2` or `3` to jump there) and a tip. `welcome folders` sets where it looks.
+  Pure zsh, about 2 ms.
 - Powerlevel10k with instant and transient prompt, fuzzy Tab completion with previews (fzf-tab),
   atuin history on `Ctrl+R`, zoxide `cd`, autosuggestions and syntax highlighting.
 - Tabs with per-program icons, rounded split panes, instant "did you mean" for typos.
@@ -128,7 +129,8 @@ Then log out and back in once.
 - **GitHub card:** run `gh auth login` once.
 - **Wallpapers widget:** right-click your panel › Add Widgets › Summit Wallpapers.
 - **Projects card and welcome card** read `~/Documents/Projects`. The card's settings take other
-  folders; `welcome off` hides the welcome card.
+  folders, and `welcome folders ~/code ~/work` does the same for the welcome card and `Alt+P`;
+  `welcome off` hides the welcome card.
 
 Every file the installer would overwrite is first copied to `~/.local/state/summit/backup-<time>/`.
 `./install.sh` is safe to run again; it changes nothing that is already right. A `kitty.conf` of your own (one without `include summit.conf`) is kept; `SUMMIT_REPLACE_KITTY=1 ./install.sh` replaces it, with a backup. Kitty's shortcuts (`Ctrl+Alt+T`, `Meta+Return`) are only set where no other action holds them.
@@ -158,6 +160,7 @@ installed, and the cards stay where you put them.
 | `wall accent on` / `off` | let the accent follow the wallpaper, or put your scheme's own back |
 | `wall accent` | re-pick the accent after changing the wallpaper some other way |
 | `welcome` | show the welcome card again |
+| `welcome folders ~/code ~/work` | where the welcome card and `Alt+P` find your projects (`welcome folders` alone says where, `welcome folders reset` goes back to `~/Documents/Projects`) |
 | `keys` | every shortcut on one page |
 | `y`, `lg`, `lzd` | file manager, git, docker |
 

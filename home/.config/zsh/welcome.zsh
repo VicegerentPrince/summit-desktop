@@ -1,17 +1,89 @@
 # ~/.config/zsh/welcome.zsh — the card a new kitty window opens with: the current wallpaper, a
 # greeting, the three projects you worked on last (type 1, 2 or 3 to go there) and a tip.
 #
-#   welcome            show it again
-#   welcome off | on   stop showing it in new windows, or start again
+#   welcome                    show it again
+#   welcome off | on           stop showing it in new windows, or start again
+#   welcome folders [DIR...]   say or change where it and Alt+P look for projects
+#                              (~/Documents/Projects until you choose; `welcome folders reset` goes back)
 #
 # Everything is read with zsh builtins: no program is started, so it adds about two milliseconds.
 # Sourced at the very top of ~/.zshrc, above the instant prompt (output is only allowed there).
 # The picture is ~/.cache/summit/welcome.png, redrawn by `wall` whenever the wallpaper changes.
+# The folders you choose are kept in ~/.config/zsh/project-folders, one per line.
+
+# The folders projects come from, as full paths, in $reply: the lines of ~/.config/zsh/project-folders
+# (written by `welcome folders`; ~ stands for your home), or ~/Documents/Projects when there are none.
+_summit_project_folders() {
+  emulate -L zsh
+  local file=$HOME/.config/zsh/project-folders f
+  reply=()
+  if [[ -r $file ]]; then
+    for f in ${(f)"$(<$file)"}; do
+      [[ $f == \#* ]] && continue
+      [[ $f == \~ || $f == \~/* ]] && f=$HOME${f#\~}
+      [[ $f == /* ]] || f=$HOME/$f
+      while [[ $f == ?*/ ]]; do f=${f%/}; done
+      reply+=($f)
+    done
+  fi
+  (( $#reply )) || reply=($HOME/Documents/Projects)
+}
+
+# _summit_projects [N]: the projects in those folders, the one you worked on last first, in $reply,
+# each as "time<TAB>git folder<TAB>path<TAB>path inside its folder". A project is a git repository
+# in one of the folders; a folder without git that holds repositories stands for them (the Projects
+# card looks as deep); any other folder counts by its own date. Alt+P lists them all; the card asks
+# for the first 3, and then a folder of repositories only offers its 3 newest.
+_summit_projects() {
+  emulate -L zsh -o extended_glob
+  (( $+builtins[zstat] )) || zmodload -F zsh/stat b:zstat 2>/dev/null
+  local root d p g line
+  local -a roots inner st
+  local -i t n=${1:--1}
+  _summit_project_folders; roots=($reply); reply=()
+  # "last worked on" is the time of the last git operation: the index is rewritten by add, commit,
+  # switch, pull and the rest. One stat for most folders.
+  {
+    for root in $roots; do
+      for d in $root/*(N/); do
+        g=$d/.git
+        if zstat -A st +mtime -- $g/index; then t=$st[1]
+        elif [[ -f $g ]] && IFS= read -r line < $g && g=${line#gitdir: } \
+             && { [[ $g == /* ]] || g=$d/$g } && zstat -A st +mtime -- $g/index; then t=$st[1]   # a linked worktree
+        elif [[ ! -e $d/.git ]] && inner=($d/*/.git/index(N.om[1,n]:h:h)) && (( $#inner )); then
+          for p in $inner; do
+            zstat -A st +mtime -- $p/.git/index && reply+=("$st[1]"$'\t'"$p/.git"$'\t'"$p"$'\t'"${p#$root/}")
+          done
+          continue
+        else g=; zstat -A st +mtime -- $d && t=$st[1] || t=0; fi
+        reply+=("$t"$'\t'"$g"$'\t'"$d"$'\t'"${d#$root/}")
+      done
+    done
+  } 2>/dev/null
+  reply=(${(On)reply})
+  if (( $#roots > 1 )); then                          # a project inside two of the folders, once
+    local -A seen
+    local -a once
+    for line in $reply; do
+      p=${${line#*$'\t'*$'\t'}%%$'\t'*}
+      [[ -n ${seen[$p]} ]] || { seen[$p]=1; once+=($line) }
+    done
+    reply=($once)
+  fi
+}
+
+# "~/code, ~/work and ~/play" in $REPLY, for messages
+_summit_folder_names() {
+  emulate -L zsh
+  local f
+  local -a n
+  for f; do [[ $f == $HOME || $f == $HOME/* ]] && f="~${f#$HOME}"; n+=($f); done
+  REPLY=${(j:, :)n[1,-2]}${n[2]+ and }$n[-1]
+}
 
 _welcome() {
   emulate -L zsh -o extended_glob
   zmodload zsh/datetime 2>/dev/null
-  zmodload -F zsh/stat b:zstat 2>/dev/null
 
   local rs=$'\e[0m' hi=$'\e[1;38;2;240;244;248m' tx=$'\e[38;2;220;227;234m' mu=$'\e[38;2;134;147;161m'
   local dim=$'\e[38;2;92;103;115m' purple=$'\e[38;2;185;163;245m'
@@ -45,23 +117,13 @@ _welcome() {
     [[ -n $u ]] && (( used + 12 + $#u <= width )) && info+="$sep${mu}Claude $u$rs"
   fi
 
-  # ---- the three most recently touched projects ----------------------------------------------
-  local root=$HOME/Documents/Projects d g line c head age
-  local -a st cand names branches ages dirs
+  # ---- the three projects you worked on last, from the folders `welcome folders` chose ---------
+  local d g line c head age
+  local -a reply names branches ages dirs
   local -i t s
-  # "last worked on" is the time of the last git operation: the index is rewritten by add, commit,
-  # switch, pull and the rest. One stat per repository; folders without git count by their own date.
-  {
-    for d in $root/*(N/); do
-      g=$d/.git
-      if zstat -A st +mtime -- $g/index; then t=$st[1]
-      elif [[ -f $g ]] && IFS= read -r line < $g && g=${line#gitdir: } && zstat -A st +mtime -- $g/index; then t=$st[1]   # a linked worktree
-      else g=; zstat -A st +mtime -- $d && t=$st[1] || t=0; fi
-      cand+=("${(l:12::0:)t}"$'\t'"$g"$'\t'"$d")
-    done
-  } 2>/dev/null
-  for c in ${${(O)cand}[1,3]}; do
-    t=${c%%$'\t'*}; c=${c#*$'\t'}; g=${c%%$'\t'*}; d=${c#*$'\t'}
+  _summit_projects 3
+  for c in ${reply[1,3]}; do
+    t=${c%%$'\t'*}; c=${c#*$'\t'}; g=${c%%$'\t'*}; c=${c#*$'\t'}; d=${c%%$'\t'*}
     head=
     [[ -n $g ]] && { IFS= read -r head < $g/HEAD } 2>/dev/null
     [[ $head == 'ref: refs/heads/'* ]] && head=${head#ref: refs/heads/} || head=${head[1,7]}
@@ -94,7 +156,9 @@ _welcome() {
     '`tldr tar` shows short examples for a command'
     '`wall next` changes the wallpaper, and the picture on this card with it'
     '`keys` shows every shortcut on one page'
+    '`welcome folders` sets where the projects above come from'
   )
+  (( $#names )) || tips=(${tips:#*projects above*})
   local tip=
   for i in {1..6}; do
     tip=$tips[$(( RANDOM % $#tips + 1 ))]
@@ -105,7 +169,7 @@ _welcome() {
   # ---- eight lines: greeting, date, a gap, three projects, a gap, the tip -----------------------
   local -a rows
   local -i wn=0 wb=0
-  for i in {1..$#names}; do
+  for (( i = 1; i <= $#names; i++ )); do     # (not {1..$#names}: with no projects that counts 1, 0)
     (( $#names[i] > wn )) && wn=$#names[i]
     (( $#branches[i] > wb )) && wb=$#branches[i]
   done
@@ -117,7 +181,7 @@ _welcome() {
   for i in 1 2 3; do c=${acc[i]}; acc[i]="$((16#${c[2,3]}));$((16#${c[4,5]}));$((16#${c[6,7]}))"; done
   local key_cap=$'\e[38;2;'$acc[2]m key_face=$'\e[1;38;2;'$acc[3]';48;2;'$acc[2]m name=$'\e[1;38;2;'$acc[1]m
   rows+=("$hi$greet, $name${(C)USER}$rs" "$info" '')
-  for i in {1..$#names}; do
+  for (( i = 1; i <= $#names; i++ )); do
     line="$key_cap$cap_l$key_face$i$rs$key_cap$cap_r$rs  $tx${(r:$wn:)${names[i][1,$wn]}}$rs"
     if (( wb )); then
       if [[ -n $branches[i] ]]; then line+="   $purple$g_branch ${(r:$wb:)${branches[i][1,$wb]}}$rs"
@@ -126,6 +190,15 @@ _welcome() {
     rows+=("$line   $dim$ages[i]$rs")
     functions[$i]="builtin cd -- ${(q)dirs[i]}"
   done
+  if (( ! $#names )); then
+    # nothing to list: say where the card looked, and how to send it somewhere else
+    local REPLY
+    _summit_project_folders; _summit_folder_names $reply
+    line="No projects in $REPLY"
+    (( $#line > width )) && line='No projects in the folders you chose'
+    rows+=("$mu$line$rs")
+    (( width >= 43 )) && rows+=("${tx}welcome folders ~/code$mu looks somewhere else$rs")
+  fi
   while (( $#rows < 7 )); do rows+=(''); done
   [[ -n $tip ]] && rows+=("$amber$g_tip$rs $mu${tip//(#b)\`([^\`]##)\`/$tx$match[1]$mu}$rs") || rows+=('')
 
@@ -140,8 +213,39 @@ welcome() {
   case $1 in
     off) : >| $flag; print 'The welcome card stays hidden in new windows. `welcome on` brings it back.' ;;
     on)  [[ -e $flag ]] && command rm -f -- $flag; _welcome ;;
+    folders) shift; _welcome_folders "$@" ;;
     *)   _welcome ;;
   esac
+}
+
+# welcome folders [DIR...]: say where the card and Alt+P look for projects, or look somewhere else
+_welcome_folders() {
+  emulate -L zsh
+  local file=$HOME/.config/zsh/project-folders f REPLY
+  local -a reply dirs
+  if [[ $# == 1 && $1 == reset ]]; then
+    [[ -e $file ]] && command rm -f -- $file
+    _summit_project_folders; _summit_folder_names $reply
+    print -r -- "The welcome card and Alt+P show projects from $REPLY again."
+    _welcome
+  elif (( $# )); then
+    for f; do
+      [[ -d $f ]] || { print -ru2 -- "welcome folders: $f is not a folder"; return 1 }
+      dirs+=(${f:a})
+    done
+    dirs=(${(u)dirs})
+    { for f in $dirs; do [[ $f == $HOME || $f == $HOME/* ]] && f="~${f#$HOME}"; print -r -- $f; done } >| $file || return
+    _summit_folder_names $dirs
+    print -r -- "The welcome card and Alt+P now show projects from $REPLY."
+    _welcome
+  else
+    _summit_project_folders
+    for f in $reply; do [[ -d $f ]] && dirs+=($f) || dirs+=("$f (not found)"); done
+    _summit_folder_names $dirs
+    print -r -- "The welcome card and Alt+P show projects from $REPLY."
+    print -r -- '`welcome folders ~/code ~/work` looks in other folders instead (up to two folders deep).'
+    [[ -s $file ]] && print -r -- '`welcome folders reset` goes back to ~/Documents/Projects.'
+  fi
 }
 
 # shown once, in the first shell of a new kitty window that is large enough for it

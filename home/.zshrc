@@ -240,18 +240,33 @@ y() {
   rm -f -- $tmp
 }
 
-# p: jump to a project (Alt+P). Lists ~/Documents/Projects by most recent work.
+# p: jump to a project (Alt+P), the one you worked on last first. The welcome card's list, from the
+# same folders (`welcome folders` says which, and changes them).
 p() {
-  local root=$HOME/Documents/Projects dir
-  dir=$(command ls -1dt $root/*(/N) 2>/dev/null | sed "s|^$root/||" | fzf --query=${1:-} --select-1 \
-        --header='project' --preview "git -C $root/{} -c color.status=always status -sb 2>/dev/null | head -20; echo; eza -1 --icons=always --color=always --group-directories-first $root/{} | head -30") || return
-  builtin cd -- $root/$dir
+  local c dir
+  local -a reply lines
+  _summit_projects
+  for c in $reply; do c=${c#*$'\t'*$'\t'}; lines+=("${c##*$'\t'}"$'\t'"${c%$'\t'*}"); done   # name, path
+  (( $#lines )) || { _welcome_folders; return 1 }
+  dir=$(print -rl -- $lines | fzf --query=${1:-} --select-1 --delimiter=$'\t' --with-nth=1 --header='project' \
+        --preview 'git -C {2} -c color.status=always status -sb 2>/dev/null | head -20; echo; eza -1 --icons=always --color=always --group-directories-first {2} | head -30') || return
+  builtin cd -- ${dir##*$'\t'}
 }
 _p_widget() { zle push-line; BUFFER='p'; zle accept-line }
 zle -N _p_widget
 bindkey '\ep' _p_widget
 
 keys() { if (( $+commands[glow] )); then glow $HOME/.config/zsh/keys.md; else command cat $HOME/.config/zsh/keys.md; fi }
+
+# welcome <Tab>: what it can do; welcome folders <Tab>: folders
+_welcome_words() {
+  local -a acts=('off:hide the card in new windows' 'on:show it in new windows again'
+                 'folders:say or change where the card and Alt+P look for projects')
+  if (( CURRENT == 2 )); then _describe 'welcome' acts
+  elif [[ $words[2] == folders ]]; then _directories
+  fi
+}
+compdef _welcome_words welcome
 
 # ---- prompt -------------------------------------------------------------------------------------
 [[ -r $ZPLUG/powerlevel10k/powerlevel10k.zsh-theme ]] && source $ZPLUG/powerlevel10k/powerlevel10k.zsh-theme
