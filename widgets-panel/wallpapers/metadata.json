@@ -15,7 +15,7 @@
         "Id": "summit.wallpapers",
         "License": "GPL-3.0",
         "Name": "Summit Wallpapers",
-        "Version": "1.3.0",
+        "Version": "1.3.1",
         "Website": "https://github.com/VicegerentPrince/summit-desktop"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

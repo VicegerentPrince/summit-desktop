@@ -92,12 +92,12 @@ Each of these works without the rest of the setup. Download it from the
 
 | | file | how |
 |---|---|---|
-| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.0.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel. |
+| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.1.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel. |
 | **Summit** colour scheme | `Summit.colors` | System Settings › Colours › Install from File |
-| **Summit Glass** Plasma style | `summit-glass-1.3.0.tar.gz` | System Settings › Plasma Style › Install from File |
+| **Summit Glass** Plasma style | `summit-glass-1.3.1.tar.gz` | System Settings › Plasma Style › Install from File |
 
 The release also carries the Clock, Calendar, Weather, Music and Timer cards with Summit's changes
-(`summit-timer-1.3.0.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
+(`summit-timer-1.3.1.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
 version of that card.
 
 The [whole desktop](https://store.kde.org/p/2377643), [Vitals](https://store.kde.org/p/2377656), [Claude Usage](https://store.kde.org/p/2383397), [Projects](https://store.kde.org/p/2383398), [GitHub](https://store.kde.org/p/2383399), [Wallpapers](https://store.kde.org/p/2383400), the [colour scheme](https://store.kde.org/p/2383401) and [Summit Glass](https://store.kde.org/p/2383402)
