@@ -4,8 +4,8 @@ The eight products for https://store.kde.org, with every field of the add form
 (https://store.kde.org/product/add). All eight are live. Build the files with `store/build.sh` (they land in `dist/`); the pictures are in `store/images/`.
 
 The same for every product:
-- **Version:** `1.3.1`. Only Summit Desktop's listing has the 1.3.1 file: 1.3.1 changed only the terminal,
-  so the other seven still carry 1.3.0.
+- **Version:** `1.3.2`. Summit Desktop and Summit Wallpapers have the 1.3.2 file: 1.3.2 changed only the
+  Wallpapers widget. The other six still carry 1.3.0 (1.3.1 changed only the terminal).
 - **Link to Source/Code** and **Link to your product homepage:** https://github.com/VicegerentPrince/summit-desktop
 - **Product Logo:** a picture of the product, listed for each one below. Plasma's "Get New" windows use it
   as the thumbnail. The page itself opens on the first gallery picture, so that one shows the product in use.
@@ -28,7 +28,7 @@ stays blank.
 ## 1. Summit Desktop
 
 - **Category:** Various Plasma 6 Improvements
-- **File:** `summit-desktop-1.3.1.tar.gz`
+- **File:** `summit-desktop-1.3.2.tar.gz`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, dotfiles, kitty, zsh, glass
@@ -71,7 +71,7 @@ Source and issues: https://github.com/VicegerentPrince/summit-desktop
 ## 2. Summit Vitals
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-vitals-1.3.1.plasmoid`
+- **File:** `summit-vitals-1.3.2.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, system-monitor, glass
@@ -98,7 +98,7 @@ The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https
 ## 3. Summit Claude Usage
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-claude-usage-1.3.1.plasmoid`
+- **File:** `summit-claude-usage-1.3.2.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, claude, claude-code, glass
@@ -125,7 +125,7 @@ Not affiliated with or endorsed by Anthropic. The glass is Liquid Glass by Jack 
 ## 4. Summit Projects
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-projects-1.3.1.plasmoid`
+- **File:** `summit-projects-1.3.2.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, git, developer, glass
@@ -148,7 +148,7 @@ Needs git. The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL
 ## 5. Summit GitHub
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-github-1.3.1.plasmoid`
+- **File:** `summit-github-1.3.2.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, github, pull-requests, glass
@@ -173,7 +173,7 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 ## 6. Summit Wallpapers
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-wallpapers-1.3.1.plasmoid`
+- **File:** `summit-wallpapers-1.3.2.plasmoid`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, wallpaper, wallhaven, panel
@@ -219,7 +219,7 @@ A cool, low-glare dark scheme: graphite surfaces (#171c23, #1d232c, #28313d), so
 ## 8. Summit Glass (Plasma style)
 
 - **Category:** Plasma Themes
-- **File:** `summit-glass-1.3.1.tar.gz`
+- **File:** `summit-glass-1.3.2.tar.gz`
 - **Original or Modification:** leave blank
 - **Licence:** LGPLv2
 - **Tags:** plasma-style, glass, translucent, blur, panel
