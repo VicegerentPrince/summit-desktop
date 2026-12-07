@@ -129,7 +129,7 @@ PAGE_EDITS = [
         // Frosted is each card's own original blur: 30 on Music, 6 on the others
         const blur = glassCombo.currentIndex === 0 ? blurRadiusSpin.value : "(/[.]music$/.test(w.type) ? 30 : 6)"
         const js = "var n = 0; desktops().forEach(function (d) { d.widgets().forEach(function (w) {"
-                 + " if (/^(com[.]jaxparrow07[.]macoswidgets[.]|summit[.](vitals|claude|projects|github)$)/.test(w.type)) {"
+                 + " if (/^(com[.]jaxparrow07[.]macoswidgets[.]|summit[.](vitals|claude|projects|github|wallpapers)$)/.test(w.type)) {"
                  + " w.currentConfigGroup = [\\"General\\"]; w.writeConfig(\\"glassStyle\\", " + glassCombo.currentIndex + ");"
                  + " w.writeConfig(\\"blurRadiusPx\\", " + blur + "); w.reloadConfig(); n++; } }); });"
                  + " print(n + \\" cards\\");"

@@ -1,5 +1,5 @@
 /*
-    Wallpapers: a gallery in a panel popup.
+    Wallpapers: a gallery in a panel popup, or a glass card on the desktop (card/Card.qml).
 
       Library ..... ~/Pictures/Wallpapers. Click a picture to use it (desktop and lock screen).
       Discover .... top-rated pictures from Wallhaven, loaded as you scroll. Click one and it is
@@ -22,7 +22,10 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import "components"     // the desktop card's glass and Inter Display, added by widgets/assemble.sh
+import "parts"          // and Summit's shared parts (the card's glyph)
 import "gallery"
+import "card"
 
 PlasmoidItem {
     id: root
@@ -57,8 +60,19 @@ PlasmoidItem {
     toolTipMainText: "Wallpapers"
     toolTipSubText: "Click for the gallery · scroll to cycle · middle-click for a random one"
     activationTogglesExpanded: false
-    preferredRepresentation: compactRepresentation
-    fullRepresentation: Item {}      // the gallery is gallery/Popup.qml
+    // In a panel: the icon, and the gallery is its popup (gallery/Popup.qml). On the desktop: the card,
+    // with its own popup. Outside the desktop the full representation stays empty, so a panel or the
+    // system tray never builds the card.
+    readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    Plasmoid.backgroundHints: onDesktop ? PlasmaCore.Types.NoBackground : PlasmaCore.Types.DefaultBackground
+    preferredRepresentation: onDesktop ? fullRepresentation : compactRepresentation
+    fullRepresentation: onDesktop ? deskCard : nothing
+    Component { id: deskCard; Card { app: root } }
+    Component { id: nothing; Item {} }
+    // Plasma expands a widget whenever its shortcut is pressed. In a panel the gallery is the popup, so
+    // fold back at once: before Plasma's own (empty) popup can show beside it, and so the icon keeps
+    // its tooltip.
+    onExpandedChanged: if (root.expanded && !root.onDesktop) root.expanded = false
 
     Connections {
         target: Plasmoid
@@ -116,6 +130,12 @@ PlasmoidItem {
                 else root.changed(path)
             }
         }
+    }
+
+    // A switch this widget started is still running: what the desktop shows is about to change again.
+    function switching() {
+        for (const k in runs) if (runs[k] === true && / #(set|step|random|get\.[\w-]+):\d+$/.test(k)) return true
+        return false
     }
 
     function tell(text, undoable) {

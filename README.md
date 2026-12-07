@@ -42,10 +42,12 @@ Full videos, 16 to 32 seconds at 60 fps (mp4 downloads of 2 to 6 MB, GitHub does
   - **GitHub**: builds of the repositories you pushed to last, your open pull requests with their
     checks, and the notifications that are about you (uses your `gh` login; works offline from
     cache). Links open in the Google Chrome profile that matches your GitHub email, or the one you pick;
-  - **Wallpapers** (panel): a gallery of your library plus a *Discover* tab that keeps loading
-    top-rated photos from Wallhaven at your screen's resolution (4K minimum). Its Settings offer
-    three looks: Float (the default), Clear and Stage. Scroll on the icon to cycle wallpapers,
-    middle-click for a random one.
+  - **Wallpapers** (panel or desktop): a gallery of your library plus a *Discover* tab that keeps
+    loading top-rated photos from Wallhaven at your screen's resolution (4K minimum). Its Settings
+    offer three looks: Float (the default), Clear and Stage. On the panel, scroll on the icon to
+    cycle wallpapers and middle-click for a random one. On the desktop it is a glass card like the
+    others, your pictures in a row around the one in use: scroll on it to step through them, click
+    one beside the middle to use it, or the middle one for the gallery.
 - **Motion only when something changes.** Numbers, titles and icons have small transitions, and a
   card at rest costs nothing. They follow Plasma's animation speed, so turning animations off in
   System Settings turns them off here.
@@ -92,7 +94,7 @@ Each of these works without the rest of the setup. Download it from the
 
 | | file | how |
 |---|---|---|
-| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.2.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel. |
+| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.2.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel or the desktop. |
 | **Summit** colour scheme | `Summit.colors` | System Settings › Colours › Install from File |
 | **Summit Glass** Plasma style | `summit-glass-1.3.2.tar.gz` | System Settings › Plasma Style › Install from File |
 
@@ -127,7 +129,7 @@ Then log out and back in once.
 - **Claude usage widget:** add the status line to `~/.claude/settings.json`:
   `"statusLine": { "type": "command", "command": "~/.claude/statusline.sh", "padding": 0 }`
 - **GitHub card:** run `gh auth login` once.
-- **Wallpapers widget:** right-click your panel › Add Widgets › Summit Wallpapers.
+- **Wallpapers widget:** right-click your panel or the desktop › Add Widgets › Summit Wallpapers.
 - **Projects card and welcome card** read `~/Documents/Projects`. The card's settings take other
   folders, and `welcome folders ~/code ~/work` does the same for the welcome card and `Alt+P`;
   `welcome off` hides the welcome card.
@@ -199,7 +201,7 @@ rebuilt Appearance page. Each card's credits name both authors.
 
 ## Credits and licence
 
-- Glyphs on the Projects and GitHub cards: [Octicons](https://github.com/primer/octicons) by GitHub Inc., MIT License (`widgets/parts/OCTICONS-LICENSE`).
+- Glyphs on the Projects, GitHub and Wallpapers cards: [Octicons](https://github.com/primer/octicons) by GitHub Inc., MIT License (`widgets/parts/OCTICONS-LICENSE`).
 - **Liquid Glass** by Jack Faith ([jaxparrow07](https://github.com/jaxparrow07/liquidglass-kde-widgets)), GPL-3.0:
   the clock, calendar, weather and music widgets, and the glass effect that Vitals and Claude
   Usage are drawn with. His widgets are also on the [KDE Store](https://store.kde.org/u/jaxparrow07).

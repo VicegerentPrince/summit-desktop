@@ -45,7 +45,7 @@ The complete Summit setup in one download: desktop, panel, widgets, terminal, sh
 
 Desktop
 - Liquid Glass clock, calendar, weather, music and timer widgets by Jack Faith (jaxparrow07), installed from his GitHub at a pinned version with fixes and new features: the clock no longer redraws at 60 fps (23% of a CPU core down to under 1%), the music widget uses a quarter of the CPU and goes quiet when nothing is playing, the timer's wheels melt into a ring when you press Play, and the glass no longer turns black after login.
-- More cards in the same glass: Vitals (pick your figures: CPU, GPU, memory, swap, disk), Claude Usage (Claude Code plan limits), Projects (your latest git projects), GitHub (builds, pull requests, what needs you) and a Wallpapers gallery for the panel with endless Wallhaven photos at your screen's resolution.
+- More cards in the same glass: Vitals (pick your figures: CPU, GPU, memory, swap, disk), Claude Usage (Claude Code plan limits), Projects (your latest git projects), GitHub (builds, pull requests, what needs you) and a Wallpapers gallery for the panel or the desktop with endless Wallhaven photos at your screen's resolution.
 - Every card moves only when something changes, so a card at rest costs nothing. Clear Liquid or soft Frosted glass, with sliders, on each card's Appearance page.
 - The accent colour follows your wallpaper, picked in a perceptual colour space and checked for readable contrast (WCAG AA) in your colour scheme.
 - Summit colour scheme, Summit Glass panel, Papirus icons with teal folders, Bibata cursor, Inter and JetBrains Mono.
@@ -184,15 +184,17 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 **Description:**
 
 ```text
-A wallpaper gallery for the panel: your library plus endless top-rated Wallhaven photos at your screen's resolution.
+A wallpaper gallery for the panel or the desktop: your library plus endless top-rated Wallhaven photos at your screen's resolution.
 
 Click the panel icon for a gallery of ~/Pictures/Wallpapers; click a picture to use it on the desktop and lock screen. Scroll on the icon to step through the library without opening anything, middle-click for a random one.
+
+On the desktop it is a glass card that matches the other Summit cards: your pictures in a row, centred on the one in use. Scroll on it to step through them, click a picture beside the middle one to use it, or the middle one for the gallery. It follows the desktop, so a change from the panel, a terminal or System Settings moves it at once.
 
 Discover tab: top-rated photos from Wallhaven by topic (Mountains, Night sky, Forest, Aurora, Space and more) or by search, loading more as you scroll. Pictures are requested at least at your largest screen's resolution (and never below 4K), so they stay sharp on a bigger monitor. Only safe-for-work pictures are requested: the General category, plus Anime for your own searches, with fan-service tags left out.
 
 Optional: let the accent colour follow each wallpaper (Configure › General). The colour is picked in a perceptual colour space, scored like Android's Material You and checked for WCAG AA contrast in your colour scheme; turning it off restores your scheme exactly.
 
-Needs Python 3 with Pillow (Fedora: python3-pillow, Debian/Ubuntu: python3-pil, Arch: python-pillow). Photos belong to their photographers on wallhaven.cc. The wall command inside the widget also works from a terminal. Part of Summit: https://github.com/VicegerentPrince/summit-desktop
+Needs Python 3 with Pillow (Fedora: python3-pillow, Debian/Ubuntu: python3-pil, Arch: python-pillow). Photos belong to their photographers on wallhaven.cc. The wall command inside the widget also works from a terminal. The desktop card's glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https://github.com/jaxparrow07/liquidglass-kde-widgets. Glyphs: Octicons by GitHub Inc., MIT License. Inter Display is by Rasmus Andersson (SIL Open Font License). Part of Summit: https://github.com/VicegerentPrince/summit-desktop
 ```
 
 ---
