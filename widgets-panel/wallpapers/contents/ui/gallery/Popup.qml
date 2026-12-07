@@ -32,10 +32,12 @@ PlasmaCore.Dialog {
         // beside the panel: a window that does not fit there gets flipped off the screen by Plasma
         readonly property real freeW: scr.width - (sidePanel && panel ? panel.width : 0)
         readonly property real freeH: scr.height - (!sidePanel && panel ? panel.height : 0)
-        readonly property real slabW: Math.min(964, freeW - 2 * gapToScreen)
-        readonly property real slabH: Math.min(664, freeH - 2 * gapToScreen)
-        width: Math.min(slabW + 2 * margin, freeW)
-        height: Math.min(slabH + 2 * margin, freeH)
+        // Never an empty window: Wayland refuses one, KWin cuts plasmashell off, and the whole desktop is
+        // black until plasmashell restarts. The screen can read 0 x 0, as it does while plasmashell quits.
+        readonly property real slabW: Math.max(160, Math.min(964, freeW - 2 * gapToScreen))
+        readonly property real slabH: Math.max(160, Math.min(664, freeH - 2 * gapToScreen))
+        width: Math.max(slabW, Math.min(slabW + 2 * margin, freeW))
+        height: Math.max(slabH, Math.min(slabH + 2 * margin, freeH))
 
         function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
         // Plasma puts a popup this big where it sees fit (on a small screen, in the middle), so the slab
@@ -49,13 +51,16 @@ PlasmaCore.Dialog {
         function mix(a, b, t) { return a + (b - a) * t }
 
         // ---- where things are, in screen coordinates
-        readonly property var panel: dlg.anchorItem.Window.window
+        // the window the icon is in: a panel, or the whole desktop when the widget sits on the desktop
+        readonly property var host: dlg.anchorItem.Window.window
+        // only a panel takes room from the screen: the desktop's window is the screen itself
+        readonly property var panel: sidePanel || edge === PlasmaCore.Types.TopEdge || edge === PlasmaCore.Types.BottomEdge ? host : null
         // a floating panel's window includes the gap around it
         readonly property real gapToPanel: panel && panel.floating ? 2 : 10
         readonly property point icon: {
             dlg.x; dlg.y; dlg.visible
             const p = dlg.anchorItem.mapToItem(null, dlg.anchorItem.width / 2, dlg.anchorItem.height / 2)
-            return panel ? Qt.point(panel.x + p.x, panel.y + p.y) : Qt.point(p.x, p.y)
+            return host ? Qt.point(host.x + p.x, host.y + p.y) : Qt.point(p.x, p.y)
         }
         readonly property int edge: Plasmoid.location
         readonly property real screenL: scr.virtualX

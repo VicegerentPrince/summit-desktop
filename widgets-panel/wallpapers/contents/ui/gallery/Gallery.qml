@@ -206,7 +206,9 @@ Item {
         }
 
         footer: Item {
-            width: grid.width
+            // a sideways strip puts this after its last picture: in the library, where it holds nothing,
+            // it must take no room
+            width: gallery.strip && gallery.mode === 0 ? 0 : grid.width
             height: gallery.mode === 1 && !gallery.strip && gallery.app.results.count > 0 ? 64 : 0   // fixed: a changing footer would move the scroll position
             GlassButton {
                 anchors.centerIn: parent
