@@ -179,7 +179,7 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 - **Tags:** plasma6, widget, wallpaper, wallhaven, panel
 - **Store page:** https://store.kde.org/p/2383400
 - **Logo:** wallpapers-gallery.png
-- **Pictures:** wallpapers-gallery.png, summit-desktop.jpg
+- **Pictures:** wallpapers-gallery.png, summit-desktop.jpg, wallpapers-desktop-card.jpg (the card at 1.9 scale)
 
 **Description:**
 
