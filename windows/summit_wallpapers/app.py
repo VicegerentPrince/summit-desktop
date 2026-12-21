@@ -179,12 +179,39 @@ class App(QObject):
         menu.addAction(QAction("Random wallpaper", menu, triggered=lambda: self.backend.run(["random"], "random")))
         menu.addAction(QAction("Next wallpaper", menu, triggered=lambda: self.backend.run(["next"], "step")))
         menu.addSeparator()
+        # about the wallpaper on the desktop; their labels are set each time the menu opens
+        self._favourite = QAction("Favourite this wallpaper", menu, checkable=True, triggered=self._toggle_favourite)
+        self._hide = QAction("Never show this again", menu, triggered=self._hide_current)
+        self._credit = QAction("Who took this photo?", menu, triggered=self._open_credit)
+        for action in (self._favourite, self._hide, self._credit):
+            menu.addAction(action)
+        menu.aboutToShow.connect(self._refresh_menu)
+        menu.addSeparator()
         menu.addAction(QAction("Open the Wallpapers folder", menu, triggered=self.backend.openLibraryFolder))
         menu.addAction(QAction("Settings…", menu, triggered=self.backend.openSettings))
         menu.addSeparator()
         menu.addAction(QAction("Quit Summit Wallpapers", menu, triggered=QApplication.quit))
         self._menu_ref = menu
         return menu
+
+    def _refresh_menu(self) -> None:
+        self._menu_path = wall.current()
+        in_library = bool(self._menu_path) and os.path.normcase(os.path.dirname(self._menu_path)) == os.path.normcase(wall.LIB)
+        self._favourite.setEnabled(in_library)
+        self._favourite.setChecked(wall.is_marked(self._menu_path, "favourites"))
+        self._hide.setEnabled(in_library)
+        self._credit.setEnabled(bool(wall.wallhaven_page(self._menu_path)))
+
+    def _toggle_favourite(self, on: bool) -> None:
+        self.backend.run(["fav", "on" if on else "off", self._menu_path], "mark")
+
+    def _hide_current(self) -> None:
+        """Never again in a shuffle, and away from the desktop now."""
+        self.backend.run(["hide", self._menu_path], "mark")
+        self.backend.run(["random"], "random")
+
+    def _open_credit(self) -> None:
+        self.backend.openUrl(wall.wallhaven_page(self._menu_path))
 
     def _on_tray(self, reason) -> None:
         log.info("tray: %s (gallery open: %s, focus lost %.2f s ago)", reason, self._gallery_open,
@@ -306,11 +333,15 @@ class App(QObject):
         process = getattr(sys, "_base_executable", sys.executable) if not FROZEN else sys.executable
         platform_win.promote_tray_icon(process, APP_NAME)
         self.set_start_at_login(True)
+        starter = not wall.library()
+        if starter:                               # nothing to look at yet: 12 top-rated 4K photos to start with
+            self.backend.run(["fetch", "-n", "12"], "starter")
         wall.save_settings(firstRun=False)
         self.backend.settingsChanged.emit()
         self.tray.showMessage("Summit Wallpapers is in your notification area",
                               "Click the mountain for the gallery, scroll on it to change the wallpaper, "
-                              "right-click for Settings.", icons.app_icon(), 9000)
+                              "right-click for Settings." + (" 12 photos to start with are on their way."
+                                                             if starter else ""), icons.app_icon(), 9000)
 
     def close(self) -> None:
         self._hover.stop()

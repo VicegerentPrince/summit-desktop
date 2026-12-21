@@ -57,7 +57,11 @@ Item {
         target: Backend
         function onDone(tag, code, out, error) {
             const f = Object.assign({}, root.inFlight); f[tag] = Math.max(0, (f[tag] || 0) - 1); root.inFlight = f
-            if (tag.startsWith("get.")) {
+            if (tag === "screen" || tag.startsWith("getscreen.")) {
+                if (tag.startsWith("getscreen.")) { const b = Object.assign({}, root.busy); delete b[tag.slice(10)]; root.busy = b }
+                root.tell(code === 0 ? "Wallpaper changed on screen " + (Backend.targetScreen + 1)
+                                     : (error !== "" ? error : "Could not download that one"), false)
+            } else if (tag.startsWith("get.")) {
                 const id = tag.slice(4)
                 const b = Object.assign({}, root.busy); delete b[id]; root.busy = b
                 const last = out.split("\n").pop()
@@ -66,7 +70,7 @@ Item {
             } else if (tag === "size") {
                 const m = out.match(/^(\d+)x(\d+)$/)
                 if (code === 0 && m) root.wanted = Qt.size(Number(m[1]), Number(m[2]))
-            } else if (tag === "thumbs" || tag === "accent" || tag === "lock") {
+            } else if (tag === "thumbs" || tag === "accent" || tag === "lock" || tag === "mark" || tag === "starter") {
                 if (code !== 0 && error !== "") root.tell(error, false)
             } else if (code === 0 && out.length > 0) {
                 const path = out.split("\n").pop()
@@ -103,16 +107,21 @@ Item {
         current = path
         tell("Wallpaper changed", true)
     }
+    // With several screens, the bar above the gallery says where a click goes (Backend.targetScreen; -1: all).
+    // A picture for another screen than the main one leaves the ring alone: the ring marks the main screen's.
+    readonly property bool otherScreen: Backend.targetScreen > 0
+    function screenArgs() { return Backend.targetScreen >= 0 ? ["--screen", String(Backend.targetScreen + 1)] : [] }
     function use(path) {
         const p = urlPath(path)
+        if (otherScreen) { run(["set", p].concat(screenArgs()), "screen"); return }
         if (p === current) return
         changed(p)
-        run(["set", p], "set")
+        run(["set", p].concat(screenArgs()), "set")
     }
     function get(id) {
         if (busy[id]) return
         const b = Object.assign({}, busy); b[id] = true; busy = b
-        run(["add", "--use", id], "get." + id)
+        run(["add", "--use", id].concat(screenArgs()), (otherScreen ? "getscreen." : "get.") + id)
     }
     function undo() {
         const back = previous

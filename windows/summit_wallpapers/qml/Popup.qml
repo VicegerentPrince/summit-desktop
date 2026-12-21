@@ -201,6 +201,24 @@ Window {
         }
         HoverHandler { id: hover }
 
+        // ---- with several screens: where a click puts the picture, on glass just above the slab
+        Segmented {
+            id: screenBar
+            visible: Backend.screenCount > 1 && win.toT >= height + 8
+            x: win.toL + (win.slabW - width) / 2
+            y: win.toT - height - 8
+            opacity: Math.max(0, Math.min(1, (win.settled - 0.6) / 0.4))
+            scene: deskScene
+            itemHeight: 30
+            model: {
+                const items = [{ text: "All screens", icon: "" }]
+                for (let i = 1; i <= Backend.screenCount; i++) items.push({ text: i === 1 ? "Main screen" : "Screen " + i, icon: "" })
+                return items
+            }
+            currentIndex: Backend.targetScreen + 1
+            onPicked: index => Backend.setTargetScreen(index - 1)
+        }
+
         // ---- what is on it
         Item {
             id: clipper

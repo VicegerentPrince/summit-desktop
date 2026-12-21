@@ -158,3 +158,60 @@ def test_shortcuts_parse():
     assert parse_hotkey("Ctrl+Shift+F5") == (platform_win.MOD_CONTROL | platform_win.MOD_SHIFT, 0x74)
     assert parse_hotkey("Off") == (0, 0)
     assert parse_hotkey("W") == (0, 0)                        # a shortcut needs a modifier
+
+
+# ---- several screens -------------------------------------------------------------------------------------------
+
+def test_a_picture_for_one_screen_leaves_the_main_one(lib):
+    folder, shown = lib
+    a, b = picture(folder / "a.jpg"), picture(folder / "b.jpg")
+    wall.apply(a, background=False)
+    done = wall.apply(b, background=False, screen=1)
+    assert not done.main and wall._per_screen_for_tests["RIGHT"] == b
+    assert wall.same_file(wall.current(), a)                  # the main screen, the ring and the lock screen stay
+    with pytest.raises(wall.WallError, match="no screen 3"):
+        wall.apply(a, background=False, screen=2)
+
+
+def test_each_screen_gets_its_own_picture(lib):
+    folder, _ = lib
+    for n in "abcd":
+        picture(folder / f"{n}.jpg")
+    for _ in range(10):
+        wall.random_each_screen(background=False)
+        screens = wall._per_screen_for_tests
+        assert screens["MAIN"] != screens["RIGHT"]
+
+
+# ---- favourites, hidden pictures, credits ------------------------------------------------------------------------
+
+def test_hidden_pictures_never_come_up_and_favourites_come_up_more(lib, monkeypatch):
+    folder, _ = lib
+    pics = [picture(folder / f"{n}.jpg") for n in "abcde"]
+    wall.set_mark(pics[1], "hidden", True)
+    wall.set_mark(pics[2], "favourites", True)
+    counts = {p: 0 for p in pics}
+    monkeypatch.setattr(wall, "current", lambda: "")
+    for _ in range(2000):
+        pool, weights = wall._shuffle_pool("")
+        counts[wall.random.choices(pool, weights)[0]] += 1
+    assert counts[pics[1]] == 0
+    others = sum(counts[p] for p in (pics[0], pics[3], pics[4])) / 3
+    assert 2.4 < counts[pics[2]] / others < 3.6               # about three times as often
+    wall.set_mark(pics[2], "hidden", True)                     # a picture is a favourite or hidden, not both
+    assert wall.is_marked(pics[2], "hidden") and not wall.is_marked(pics[2], "favourites")
+
+
+def test_a_favourite_daily_photo_is_never_deleted(lib):
+    folder, _ = lib
+    paths = [picture(folder / f"wallhaven-f{n:02}.jpg", 64, 36) for n in range(34)]
+    wall.apply(paths[-1], background=False)
+    wall.set_mark(paths[0], "favourites", True)
+    for p in paths:
+        wall._remember_daily(p)
+    assert os.path.exists(paths[0]) and not os.path.exists(paths[1])
+
+
+def test_credits_link_to_wallhaven():
+    assert wall.wallhaven_page("C:\\x\\wallhaven-e7kpl8.jpg") == "https://wallhaven.cc/w/e7kpl8"
+    assert wall.wallhaven_page("C:\\x\\my-photo.jpg") == ""

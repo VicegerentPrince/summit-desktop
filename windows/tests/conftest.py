@@ -20,9 +20,19 @@ def lib(tmp_path, monkeypatch):
     monkeypatch.setattr(wall, "SETTINGS", str(tmp_path / "settings.json"))
     monkeypatch.setattr(wall, "DAILY", str(tmp_path / "state" / "daily.json"))
     monkeypatch.setattr(wall, "ACCENT_BACKUP", str(tmp_path / "accent.json"))
-    shown: list[str] = []
+    monkeypatch.setattr(wall, "MARKS", str(tmp_path / "state" / "marks.json"))
+    shown: list[str] = []                 # what the main screen showed, in order
+    per_screen: dict[str, str] = {}       # and each screen, by device id
+
+    def set_wallpaper(path, monitor=None):
+        if monitor is None or monitor == "MAIN":
+            shown.append(path)
+        for mid in ([monitor] if monitor else ["MAIN", "RIGHT"]):
+            per_screen[mid] = path
     monkeypatch.setattr(platform_win, "get_wallpaper", lambda: shown[-1] if shown else "")
-    monkeypatch.setattr(platform_win, "set_wallpaper", shown.append)
+    monkeypatch.setattr(platform_win, "set_wallpaper", set_wallpaper)
+    monkeypatch.setattr(platform_win, "screens", lambda: ["MAIN", "RIGHT"])
+    monkeypatch.setattr(wall, "_per_screen_for_tests", per_screen, raising=False)
     monkeypatch.setattr(platform_win, "picture_mode", lambda: False)
     monkeypatch.setattr(platform_win, "spotlight_enabled", lambda: False)
     monkeypatch.setattr(platform_win, "screen_modes", lambda: [(1920, 1080)])

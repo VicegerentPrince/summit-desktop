@@ -25,7 +25,7 @@ from . import icons, platform_win, wall
 from .version import HOMEPAGE, VERSION
 
 log = logging.getLogger("summit.backend")
-SWITCH_TAGS = {"set", "step", "random", "auto"}
+SWITCH_TAGS = {"set", "step", "random", "auto", "screen"}
 
 
 def url_path(path: str) -> str:
@@ -82,6 +82,7 @@ class Backend(QObject):
         families = set(QFontDatabase.families())
         self._font = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in families), "Segoe UI")
         self.last_focus_loss = 0.0
+        self._target = -1
         self._auto_busy, self._auto_retry = False, 0.0
         # tools/render.py draws the gallery off-screen for checks and screenshots: no focus taken, ever
         self.quiet = False
@@ -92,6 +93,7 @@ class Backend(QObject):
     def start(self) -> None:
         """Called once the app is up: a "change at sign-in" schedule changes now, the others start counting."""
         self._schedule.start()
+        self.watch_screens()
         QTimer.singleShot(4000, lambda: self._maybe_change(at_start=True))
 
     def shutdown(self) -> None:
@@ -119,7 +121,7 @@ class Backend(QObject):
         self.refresh_motion()
 
     def refresh_motion(self) -> None:
-        motion = self._settings["motion"]
+        motion = self._settings["animations"]
         on = platform_win.animations_on() if motion == "windows" else motion == "on"
         if on != self._animate:
             self._animate = on
@@ -142,7 +144,7 @@ class Backend(QObject):
     def run(self, argv, tag: str) -> None:
         """Run a wall command; done(tag, ...) answers. Switches run one at a time, in order."""
         argv = [str(a) for a in argv]
-        ordered = tag in SWITCH_TAGS or tag.startswith("get.")
+        ordered = tag in SWITCH_TAGS or tag.startswith(("get.", "getscreen."))
         (self._switcher if ordered else self._pool).submit(self._work, argv, tag)
 
     def _work(self, argv: list[str], tag: str) -> None:
@@ -158,7 +160,7 @@ class Backend(QObject):
             self._spotlight.emit()
         out = "\n".join(url_path(_library_case(str(x))) if isinstance(x, wall.Switched) or (tag == "current" and x)
                         else str(x) for x in lines)
-        self._finished.emit(tag, code, out, "; ".join(errors), str(switched) if switched else "")
+        self._finished.emit(tag, code, out, "; ".join(errors), str(switched) if switched and switched.main else "")
 
     @Slot(str, int, str, str, str)
     def _on_finished(self, tag, code, out, error, switched) -> None:
@@ -273,7 +275,8 @@ class Backend(QObject):
     lockScreen = Property(bool, lambda s: bool(s._settings["lockScreen"]), notify=settingsChanged)
     hotkey = Property(str, _setting("hotkey"), notify=settingsChanged)
     hotkeyWorks = Property(bool, lambda s: bool(s.host and s.host.hotkey_works()), notify=settingsChanged)
-    motion = Property(str, _setting("motion"), notify=settingsChanged)
+    motion = Property(str, _setting("animations"), notify=settingsChanged)
+    eachScreen = Property(bool, lambda s: bool(s._settings["eachScreen"]), notify=settingsChanged)
     changeEvery = Property(str, _setting("changeEvery"), notify=settingsChanged)
     changeFrom = Property(str, _setting("changeFrom"), notify=settingsChanged)
     autoUpdate = Property(bool, lambda s: bool(s._settings["autoUpdate"]), notify=settingsChanged)
@@ -313,7 +316,7 @@ class Backend(QObject):
 
     @Slot(str)
     def setMotion(self, motion: str) -> None:
-        self._save(motion=motion if motion in ("windows", "on", "off") else "windows")
+        self._save(animations=motion if motion in ("windows", "on", "off") else "on")
         self.refresh_motion()
 
     @Slot(str)
@@ -323,6 +326,31 @@ class Backend(QObject):
     @Slot(str)
     def setChangeFrom(self, source: str) -> None:
         self._save(changeFrom=source if source in ("library", "discover") else "library")
+
+    @Slot(bool)
+    def setEachScreen(self, on: bool) -> None:
+        self._save(eachScreen=bool(on))
+
+    # ---- screens: where a click in the gallery puts the picture -------------------------------------------------
+
+    screensChanged = Signal()
+    targetChanged = Signal()
+    screenCount = Property(int, lambda s: len(QGuiApplication.screens()), notify=screensChanged)
+    targetScreen = Property(int, lambda s: s._target, notify=targetChanged)   # -1: every screen
+
+    @Slot(int)
+    def setTargetScreen(self, screen: int) -> None:
+        self._target = screen if 0 <= screen < len(QGuiApplication.screens()) else -1
+        self.targetChanged.emit()
+
+    def watch_screens(self) -> None:
+        app = QGuiApplication.instance()
+        def changed(*_):
+            if self._target >= len(QGuiApplication.screens()):
+                self.setTargetScreen(-1)
+            self.screensChanged.emit()
+        app.screenAdded.connect(changed)
+        app.screenRemoved.connect(changed)
 
     @Slot(bool)
     def setAutoUpdate(self, on: bool) -> None:
@@ -378,4 +406,7 @@ class Backend(QObject):
                or (every == "day" and (last is None or last.date() < now.date())))
         if due:
             self._auto_busy = True
-            self.run(["daily"] if self._settings["changeFrom"] == "discover" else ["random"], "auto")
+            if self._settings["changeFrom"] == "discover":
+                self.run(["daily"], "auto")
+            else:
+                self.run(["random", "--each-screen"] if self._settings["eachScreen"] else ["random"], "auto")

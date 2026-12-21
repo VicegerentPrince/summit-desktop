@@ -2,7 +2,12 @@
 
     wall next | prev | random        switch wallpaper (desktop and lock screen)
     wall daily                       a new top-rated photo from Wallhaven, added and used (the last 30 are kept)
-    wall set FILE                    use this picture
+    wall random --each-screen        a different picture on each screen
+    wall set FILE [--screen N]       use this picture (on screen N alone; `wall screens` lists them)
+    wall fav [off] [FILE]            favourite the picture on the desktop (or FILE): shuffles pick it 3 times
+                                     as often, and the daily clean-up never deletes it
+    wall hide [off] [FILE]           never show it again in a shuffle
+    wall info [FILE]                 its Wallhaven page, with the photographer
     wall current                     print the current picture
     wall list                        list the library
     wall fetch [-n N] [WORDS...]     download N more top-rated photographs from Wallhaven
@@ -32,6 +37,7 @@ import logging
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import threading
@@ -67,7 +73,10 @@ DAILY_KEEP = 30                                         # older ones go, unless 
 DEFAULTS = {"galleryStyle": 1, "accent": False, "lockScreen": True, "autoUpdate": True,
             "hotkey": "Win+Ctrl+W",      # the first free one of app.HOTKEYS, unless you choose one yourself
             "hotkeyChosen": False,
-            "motion": "windows", "firstRun": True,
+            # on in Summit unless you choose "windows" (follow Windows' Animation effects) or "off"
+            "animations": "on",
+            "eachScreen": False,          # Change automatically: a different picture on each screen
+            "firstRun": True,
             "changeEvery": "never",       # never | hour | day | login
             "changeFrom": "library",      # library | discover (a new top-rated photo each time)
             "lastChange": ""}             # ISO time of the last switch, so a schedule survives sleep and restarts
@@ -489,28 +498,54 @@ def _spawn_after_switch(path: str) -> None:
 
 
 class Switched(str):
-    """The path now on the desktop, and whether Windows Spotlight was turned off to show it."""
+    """The path now on the desktop, whether Windows Spotlight was turned off to show it, and the screen it went
+    to (None: all of them). Only a change to the main screen moves the lock screen and the accent."""
     spotlight_was_on = False
+    screen = None
+
+    @property
+    def main(self) -> bool:
+        return self.screen in (None, 0)
 
 
-def apply(path: str, background: bool = True) -> Switched:
-    """PATH on the desktop now. BACKGROUND: the lock screen and accent follow in a detached process (the app
-    passes False and runs them itself, after the last of several quick switches)."""
+def screens() -> list[str]:
+    """The connected screens' device ids, the main screen first, then left to right (Screen 1, 2, ...)."""
+    try:
+        return platform_win.screens()
+    except OSError:
+        return []
+
+
+def apply(path: str, background: bool = True, screen: int | None = None) -> Switched:
+    """PATH on the desktop now: on every screen, or on SCREEN alone (0 is the main one). BACKGROUND: the lock
+    screen and accent follow in a detached process (the app passes False and runs them itself, after the last
+    of several quick switches)."""
     path = os_path(path)
     if not os.path.isfile(path):
         raise WallError(f"no such picture: {path}")
+    monitor = None
+    if screen is not None:
+        ids = screens()
+        if not 0 <= screen < len(ids):
+            raise WallError(f"there is no screen {screen + 1}; there are {len(ids)}")
+        monitor = ids[screen]
     shown = _windows_copy(path)
     spotlight = platform_win.spotlight_enabled()      # asked first: setting a picture turns half of it off
     try:
-        platform_win.set_wallpaper(shown)
+        if monitor is None:
+            platform_win.set_wallpaper(shown)
+        else:
+            platform_win.set_wallpaper(shown, monitor)
     except OSError as e:
         raise WallError(f"Windows did not take the wallpaper: {e.strerror or e}") from e
     platform_win.picture_mode()
-    _write_atomic(STATE, path + "\n")
-    if background and (settings()["lockScreen"] or settings()["accent"]):
-        _spawn_after_switch(path)
     result = Switched(path)
     result.spotlight_was_on = spotlight
+    result.screen = screen
+    if result.main:
+        _write_atomic(STATE, path + "\n")
+        if background and (settings()["lockScreen"] or settings()["accent"]):
+            _spawn_after_switch(path)
     return result
 
 
@@ -523,12 +558,76 @@ def step(delta: int, background: bool = True) -> Switched:
     return apply(lib[(i + delta) % len(lib)], background)
 
 
+def _shuffle_pool(exclude: str = "") -> tuple[list[str], list[int]]:
+    """The pictures a shuffle may pick, and how likely each is: never one you hid, a favourite three times as
+    often as the rest."""
+    m = marks()
+    pool = [p for p in library() if not same_file(p, exclude) and os.path.basename(p).lower() not in m["hidden"]]
+    if not pool:
+        raise WallError("the library is empty; try: wall fetch" if not library()
+                        else "every other picture is hidden; show some again with: wall hide off FILE")
+    return pool, [3 if os.path.basename(p).lower() in m["favourites"] else 1 for p in pool]
+
+
 def pick_random(background: bool = True) -> Switched:
-    cur = current()
-    lib = [p for p in library() if not same_file(p, cur)]
-    if not lib:
-        raise WallError("the library is empty; try: wall fetch")
-    return apply(random.choice(lib), background)
+    pool, weights = _shuffle_pool(current())
+    return apply(random.choices(pool, weights)[0], background)
+
+
+def random_each_screen(background: bool = True) -> Switched:
+    """A different picture on each screen; with one screen, the same as pick_random."""
+    ids = screens()
+    if len(ids) < 2:
+        return pick_random(background)
+    pool, weights = _shuffle_pool(current())
+    chosen = []
+    while pool and len(chosen) < len(ids):
+        pick = random.choices(range(len(pool)), weights)[0]
+        chosen.append(pool.pop(pick))
+        weights.pop(pick)
+    main = None
+    for screen, path in enumerate(chosen):
+        done = apply(path, background, screen)
+        main = main or done
+    return main
+
+
+# ---- favourites and pictures you never want again ---------------------------------------------------------------
+
+MARKS = os.path.join(LOCAL, "State", "marks.json")
+MARK_KINDS = ("favourites", "hidden")
+
+
+def marks() -> dict[str, list[str]]:
+    """File names (lower case) you favourited or hid; a picture is at most one of the two."""
+    try:
+        with open(MARKS, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    return {kind: [str(n).lower() for n in data.get(kind, [])] for kind in MARK_KINDS}
+
+
+def set_mark(path: str, kind: str, on: bool) -> bool:
+    name = os.path.basename(path).lower()
+    with _settings_lock:
+        m = marks()
+        for k in MARK_KINDS:
+            m[k] = [n for n in m[k] if n != name]
+        if on:
+            m[kind].append(name)
+        _write_atomic(MARKS, json.dumps(m, indent=1))
+    return on
+
+
+def is_marked(path: str, kind: str) -> bool:
+    return bool(path) and os.path.basename(path).lower() in marks()[kind]
+
+
+def wallhaven_page(path: str) -> str:
+    """The photo's page on Wallhaven (its photographer, tags and licence notes), or "" for your own pictures."""
+    m = re.match(r"wallhaven-([a-z0-9]+)\.[a-z]+$", os.path.basename(path or "").lower())
+    return f"https://wallhaven.cc/w/{m.group(1)}" if m else ""
 
 
 # ---- Wallhaven ------------------------------------------------------------------------------------------------
@@ -623,8 +722,12 @@ def _remember_daily(path: str) -> None:
         names = []
     names = [n for n in names if n != os.path.basename(path)] + [os.path.basename(path)]
     cur, excess, kept = current(), len(names) - DAILY_KEEP, []
+    favourites = marks()["favourites"]
     for name in names:                                # oldest first
         victim = os.path.join(LIB, name)
+        if name.lower() in favourites:                # a favourite is yours now: off the daily list for good
+            excess -= 1
+            continue
         if excess > 0 and not same_file(victim, cur):
             excess -= 1
             for f in (victim, thumb_path(victim)):
@@ -659,7 +762,8 @@ def daily(background: bool = True, say=print) -> Switched:
     raise WallError("no new photo could be fetched; it will try again later")
 
 
-def add(ids: list[str], use: bool = False, replace: bool = False, background: bool = True, say=print):
+def add(ids: list[str], use: bool = False, replace: bool = False, background: bool = True, say=print,
+        screen: int | None = None):
     """Download Wallhaven pictures by id. Returns (how many were new, the last one's path or None)."""
     size, n, last = target_size(), 0, None
     for wid in ids:
@@ -673,7 +777,7 @@ def add(ids: list[str], use: bool = False, replace: bool = False, background: bo
             if p:
                 n, last = n + 1, p
     if use and last:
-        last = apply(last, background)
+        last = apply(last, background, screen)
     return n, last
 
 
@@ -683,6 +787,16 @@ def _complain(message: str) -> None:
     print(f"wall: {message}", file=sys.stderr)
 
 
+def _screen_arg(argv: list[str]) -> int | None:
+    """--screen N (1 is the main screen) as an index, or None for every screen."""
+    if "--screen" not in argv:
+        return None
+    try:
+        return int(argv[argv.index("--screen") + 1]) - 1
+    except (IndexError, ValueError):
+        raise WallError("--screen takes a number: 1 is the main screen")
+
+
 def run(argv: list[str], say=print, background: bool = True, complain=_complain) -> int:
     """Run one command; SAY receives each line of output, COMPLAIN the reason it failed. Returns the exit code."""
     cmd = argv[0] if argv else "help"
@@ -690,11 +804,27 @@ def run(argv: list[str], say=print, background: bool = True, complain=_complain)
         if cmd in ("next", "prev"):
             say(step(+1 if cmd == "next" else -1, background))
         elif cmd == "random":
-            say(pick_random(background))
+            say(random_each_screen(background) if "--each-screen" in argv else pick_random(background))
         elif cmd == "daily":
             say(daily(background, say=say))
         elif cmd == "set" and len(argv) > 1:
-            say(apply(argv[1], background))
+            say(apply(argv[1], background, _screen_arg(argv)))
+        elif cmd == "screens":
+            for n, mid in enumerate(screens(), 1):
+                say(f"{n}  {mid}" + ("  (main)" if n == 1 else ""))
+        elif cmd in ("fav", "hide"):
+            kind = "favourites" if cmd == "fav" else "hidden"
+            rest = [a for a in argv[1:] if a not in ("on", "off")]
+            path = os_path(rest[0]) if rest else current()
+            if not path:
+                raise WallError("no picture given, and none on the desktop")
+            set_mark(path, kind, "off" not in argv[1:])
+            say(f"{os.path.basename(path)}: " + ("favourite" if is_marked(path, "favourites") else
+                                                   "hidden" if is_marked(path, "hidden") else "neither"))
+        elif cmd == "info":
+            path = os_path(argv[1]) if len(argv) > 1 else current()
+            say(path)
+            say(wallhaven_page(path) or "your own picture (not from Wallhaven)")
         elif cmd == "current":
             say(current())
         elif cmd == "list":
@@ -735,8 +865,10 @@ def run(argv: list[str], say=print, background: bool = True, complain=_complain)
                     log.warning("%s: %s", os.path.basename(p), e)
             say(f"{len(pics)} thumbnails in {THUMBS}")
         elif cmd == "add" and len(argv) > 1:
-            ids = [a for a in argv[1:] if not a.startswith("--")]
-            n, last = add(ids, use="--use" in argv, replace="--replace" in argv, background=background, say=say)
+            screen = _screen_arg(argv)
+            ids = [a for a in argv[1:] if not a.startswith("--") and not (screen is not None and a == str(screen + 1))]
+            n, last = add(ids, use="--use" in argv, replace="--replace" in argv, background=background, say=say,
+                          screen=screen)
             say(f"added {n}")
             if "--use" in argv and last:
                 say(last)

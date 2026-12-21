@@ -308,6 +308,18 @@ ApplicationWindow {
                     }
                 }
                 Card {
+                    visible: Backend.changeEvery !== "never" && Backend.changeFrom === "library" && Backend.screenCount > 1
+                    glyph: "image-multiple"
+                    title: "A different picture on each screen"
+                    note: "Each change picks one picture per screen from your library."
+                    Switch { checked: Backend.eachScreen; onToggled: Backend.setEachScreen(checked) }
+                }
+                Card {
+                    glyph: "star"
+                    title: "Favourites"
+                    note: "Right-click the tray icon to favourite the wallpaper on your desktop, or never show it again. Shuffles pick favourites three times as often, and favourite daily photos are never deleted."
+                }
+                Card {
                     glyph: "lock"
                     title: "Lock screen"
                     note: "Show the same picture when the computer is locked."
@@ -373,14 +385,15 @@ ApplicationWindow {
                 Card {
                     glyph: "sparkle"
                     title: "Animations"
-                    note: Backend.motion !== "windows" ? "The gallery pours out of the tray icon and its pictures glide."
+                    note: Backend.motion === "on" ? "The gallery pours out of the tray icon and its pictures glide. \"Follow Windows\" uses Windows' Animation effects switch instead."
+                          : Backend.motion === "off" ? "Everything appears at once."
                           : Backend.windowsAnimations ? "Follows Windows, where animation effects are on."
-                          : "Follows Windows, where animation effects are off, so the gallery appears at once. Choose \"Always on\" to keep them for Summit."
+                          : "Follows Windows, where animation effects are off, so the gallery appears at once."
                     ComboBox {
                         width: 190
                         textRole: "text"
                         valueRole: "value"
-                        model: [{ text: "Follow Windows", value: "windows" }, { text: "Always on", value: "on" }, { text: "Always off", value: "off" }]
+                        model: [{ text: "On", value: "on" }, { text: "Follow Windows", value: "windows" }, { text: "Off", value: "off" }]
                         currentIndex: Math.max(0, indexOfValue(Backend.motion))
                         onActivated: Backend.setMotion(currentValue)
                     }

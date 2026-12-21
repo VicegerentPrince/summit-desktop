@@ -140,12 +140,20 @@ class DesktopWallpaper(_ComObject):
         self._call(10, (ctypes.c_int,), pos)
 
 
-def set_wallpaper(path: str) -> None:
-    """PATH on every monitor, filling each screen."""
+def set_wallpaper(path: str, monitor: str | None = None) -> None:
+    """PATH on every monitor (or on MONITOR alone, a device id from screens()), filling each screen."""
     with DesktopWallpaper() as dw:
         if dw.position() != DWPOS_FILL:
             dw.set_position(DWPOS_FILL)
-        dw.set(path)
+        dw.set(path, monitor)
+
+
+def screens() -> list[str]:
+    """The attached screens' device ids: the main one first (its corner is at 0, 0), then left to right."""
+    with DesktopWallpaper() as dw:
+        found = dw.monitors()
+    found.sort(key=lambda m: (not (m[1][0] == 0 and m[1][1] == 0), m[1][0], m[1][1]))
+    return [mid for mid, _rect in found]
 
 
 def get_wallpaper() -> str:
