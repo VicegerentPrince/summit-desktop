@@ -50,7 +50,7 @@ cp "$ROOT/plasma-style/panel-background.svgz" "$S/translucent/widgets/"
 (cd "$B" && tar -czf "$OUT/summit-glass-$V.tar.gz" summit-glass)
 echo "  summit-glass-$V.tar.gz"
 
-tar -C "$ROOT" --exclude=.git --exclude=dist --exclude='__pycache__' --exclude=docs/loops --exclude=store/images \
+tar -C "$ROOT" --exclude=.git --exclude=.github --exclude=windows --exclude=dist --exclude='__pycache__' --exclude=docs/loops --exclude=store/images \
     --transform "s,^\.,summit-desktop-$V," -czf "$OUT/summit-desktop-$V.tar.gz" .
 echo "  summit-desktop-$V.tar.gz"
 rm -rf "$B"

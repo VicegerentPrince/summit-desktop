@@ -1,0 +1,160 @@
+"""The wall library's own logic: paths, the library, switching, pictures, downloads, accent colours, settings."""
+import os
+
+import pytest
+from PySide6.QtCore import QBuffer, QIODevice
+from PySide6.QtGui import QColor, QImage, QImageReader
+
+from conftest import picture
+from summit_wallpapers import platform_win, wall
+from summit_wallpapers.backend import url_path
+
+
+# ---- paths ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("given", ["/C:/Users/me/a b.jpg", "C:/Users/me/a b.jpg", "file:///C:/Users/me/a%20b.jpg",
+                                   "C:\\Users\\me\\a b.jpg"])
+def test_every_path_form_becomes_a_windows_path(given):
+    assert wall.os_path(given) == "C:\\Users\\me\\a b.jpg"
+
+
+def test_gallery_paths_round_trip():
+    original = "C:\\Users\\me\\Pictures\\Wallpapers\\wallhaven-abc.jpg"
+    assert url_path(original) == "/C:/Users/me/Pictures/Wallpapers/wallhaven-abc.jpg"
+    assert wall.os_path(url_path(original)) == original
+
+
+# ---- the library and switching ------------------------------------------------------------------------------------
+
+def test_library_lists_pictures_only(lib):
+    folder, _ = lib
+    for name in ("b.PNG", "a.jpg", "c.webp", "notes.txt", ".hidden.jpg"):
+        (folder / name).write_bytes(b"x")
+    assert [os.path.basename(p) for p in wall.library()] == ["a.jpg", "b.PNG", "c.webp"]
+
+
+def test_step_goes_round_and_random_never_repeats(lib):
+    folder, shown = lib
+    pics = [picture(folder / f"{n}.jpg") for n in "abc"]
+    wall.apply(pics[0], background=False)
+    assert wall.step(+1, background=False) == pics[1]
+    assert wall.step(+1, background=False) == pics[2]
+    assert wall.step(+1, background=False) == pics[0]          # wraps round
+    assert wall.step(-1, background=False) == pics[2]
+    for _ in range(20):
+        before = wall.current()
+        assert not wall.same_file(wall.pick_random(background=False), before)
+    assert shown and all(os.path.isfile(p) for p in shown)
+
+
+def test_step_from_a_picture_outside_the_library(lib, tmp_path):
+    folder, _ = lib
+    pics = [picture(folder / f"{n}.jpg") for n in "ab"]
+    wall.apply(picture(tmp_path / "elsewhere.jpg"), background=False)
+    assert wall.step(+1, background=False) == pics[0]
+    wall.apply(picture(tmp_path / "elsewhere.jpg"), background=False)
+    assert wall.step(-1, background=False) == pics[1]
+
+
+def test_an_empty_library_says_what_to_do(lib):
+    with pytest.raises(wall.WallError, match="library is empty"):
+        wall.step(+1, background=False)
+    lines, errors = [], []
+    assert wall.run(["next"], say=lines.append, complain=errors.append) == 1
+    assert errors == ["the library is empty; try: wall fetch"]
+
+
+def test_webp_is_shown_through_a_jpeg_copy_and_reported_as_itself(lib):
+    folder, shown = lib
+    original = picture(folder / "photo.webp", fmt="WEBP")
+    wall.apply(original, background=False)
+    assert shown[-1].endswith(".jpg") and os.path.dirname(shown[-1]) == wall.CONVERTED
+    assert wall.same_file(wall.current(), original)
+
+
+# ---- pictures and downloads -------------------------------------------------------------------------------------
+
+def test_thumbnails_cover_640_by_360(lib):
+    folder, _ = lib
+    thumb = wall.make_thumb(picture(folder / "square.jpg", 1000, 1000))
+    assert QImageReader(thumb).size().width() == 640 and QImageReader(thumb).size().height() == 360
+
+
+def _jpeg(width, height, fmt=b"jpg") -> bytes:
+    img = QImage(width, height, QImage.Format_RGB32)
+    img.fill(QColor("#335577"))
+    buffer = QBuffer()
+    buffer.open(QIODevice.WriteOnly)
+    img.save(buffer, fmt.decode(), 90)
+    return bytes(buffer.data())
+
+
+@pytest.mark.parametrize("width,height,fmt,same_bytes,expect", [
+    (3840, 2160, b"jpg", True, (3840, 2160)),      # fits: kept byte for byte
+    (7680, 4320, b"jpg", False, (3840, 2160)),     # 8K: scaled down to what the screen needs
+    (3840, 2160, b"png", False, (3840, 2160)),     # not a JPEG: converted
+])
+def test_downloads_are_sized_for_the_screen(lib, monkeypatch, width, height, fmt, same_bytes, expect):
+    data = _jpeg(width, height, fmt)
+    monkeypatch.setattr(wall, "get", lambda url, binary=False, **kw: data)
+    out = wall.download({"id": "abc123", "path": "https://example.invalid/x"}, (3840, 2160), say=lambda _: None)
+    size = QImageReader(out).size()
+    assert (size.width(), size.height()) == expect
+    assert (open(out, "rb").read() == data) is same_bytes
+    assert os.path.exists(wall.thumb_path(out))
+
+
+# ---- accent colours ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("colour", ["#c0392b", "#1abc9c", "#2e86de", "#f1c40f", "#8e44ad", "#808080", "#0b0b2b"])
+@pytest.mark.parametrize("dark", [True, False])
+def test_the_accent_is_readable_in_windows(tmp_path, colour, dark):
+    bg, _text, on_accent = wall.windows_ui(dark)
+    pick = wall.accent_family(picture(tmp_path / "p.jpg", 320, 180, colour), wall.windows_ui(dark))["accent"]
+    assert wall._contrast(pick, on_accent) >= 4.5, "text on the accent (WCAG AA)"
+    assert wall._contrast(pick, bg) >= (6.0 if dark else 3.0), "the accent against the window"
+
+
+def test_a_grey_photo_gets_summit_teal(tmp_path):
+    assert wall.pick_seed(picture(tmp_path / "grey.jpg", 320, 180, "#777777")) is None
+
+
+def test_windows_shades_step_down_around_the_pick(tmp_path):
+    path = picture(tmp_path / "red.jpg", 320, 180, "#c0392b")
+    for dark in (True, False):
+        shades = wall.windows_shades(path, dark)
+        lightness = [wall._lightness(shades[name]) for name in platform_win.SHADES]
+        assert lightness == sorted(lightness, reverse=True)
+        shown = shades["light2" if dark else "dark1"]
+        assert shown == wall.accent_family(path, wall.windows_ui(dark))["accent"]
+
+
+# ---- settings and the daily photos ----------------------------------------------------------------------------
+
+def test_settings_keep_known_keys(lib):
+    assert wall.settings()["galleryStyle"] == 1
+    wall.save_settings(galleryStyle=2, nonsense=True)
+    assert wall.settings()["galleryStyle"] == 2 and "nonsense" not in wall.settings()
+
+
+def test_daily_keeps_the_last_30_and_never_the_one_in_use(lib):
+    folder, _ = lib
+    paths = [picture(folder / f"wallhaven-d{n:02}.jpg", 64, 36) for n in range(33)]
+    wall.apply(paths[0], background=False)                    # the oldest is on the desktop
+    for p in paths:
+        wall._remember_daily(p)
+    left = {os.path.basename(p) for p in wall.library()}
+    assert len(left) == wall.DAILY_KEEP                       # 30 in all, the one in use among them
+    assert os.path.basename(paths[0]) in left                 # in use: kept although the oldest
+    assert os.path.basename(paths[1]) not in left             # the oldest one not in use: gone
+    assert os.path.basename(paths[-1]) in left
+
+
+# ---- the shortcut -----------------------------------------------------------------------------------------------
+
+def test_shortcuts_parse():
+    from summit_wallpapers.app import parse_hotkey
+    assert parse_hotkey("Win+Alt+W") == (platform_win.MOD_WIN | platform_win.MOD_ALT, 0x57)
+    assert parse_hotkey("Ctrl+Shift+F5") == (platform_win.MOD_CONTROL | platform_win.MOD_SHIFT, 0x74)
+    assert parse_hotkey("Off") == (0, 0)
+    assert parse_hotkey("W") == (0, 0)                        # a shortcut needs a modifier

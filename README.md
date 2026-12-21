@@ -3,7 +3,10 @@
 A fast, glassy KDE Plasma 6 desktop and terminal setup for Fedora. Everything is user-level (no root),
 re-runnable, and measured: a new terminal shows its prompt in about 5 ms.
 
-[Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases) · [KDE Store](https://store.kde.org/u/vicegerent-prince)
+[Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases) · [KDE Store](https://store.kde.org/u/vicegerent-prince) · [Windows](windows/README.md)
+
+**On Windows?** [Summit Wallpapers](windows/README.md), this desktop's wallpaper gallery, runs on Windows 10 and 11:
+your pictures and endless 4K photos from Wallhaven, from the notification area.
 
 ![The Summit desktop: glass cards over a mountain photo, with a teal panel](docs/desktop.jpg)
 
@@ -179,6 +182,7 @@ installed, and the cards stay where you put them.
 | `store/` | `build.sh` for the KDE Store files, the listings (`STORE.md`) and their images |
 | `tools/`, `syntax/` | themes for the CLI tools and editors |
 | `vscode/` | the VS Code / Cursor theme and the scripts that build and check it |
+| `windows/` | Summit Wallpapers for Windows: the same gallery in the notification area (see its README) |
 | `extras/` | optional, hardware-specific fixes (a WirePlumber rule for the Redragon GM303 microphone) |
 
 ## Changes to Liquid Glass

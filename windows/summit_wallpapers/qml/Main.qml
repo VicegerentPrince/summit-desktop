@@ -1,0 +1,192 @@
+/*
+    Summit Wallpapers for Windows: the gallery from the notification area.
+
+    The Windows counterpart of the Plasma widget's main.qml. It holds the same state under the same names, so
+    the gallery and its three looks (taken from the Plasma widget at build time) run unchanged:
+
+      Library ..... the Wallpapers folder in Pictures. Click a picture to use it (desktop and lock screen).
+      Discover .... top-rated pictures from Wallhaven, loaded as you scroll. Click one and it is downloaded at
+                    a size that suits your screens, added to the library and used.
+
+    Plasma's panel icon is the tray icon here (app.py: click, scroll, middle-click), its popup is Popup.qml,
+    and `wall` runs on worker threads in this process (Backend.run) rather than as a separate command.
+    Network use: only while Discover is open (search results and their thumbnails), when a picture is
+    downloaded, for "Change automatically › New photos from Discover", and the daily update check.
+*/
+import QtQuick
+import Qt.labs.folderlistmodel
+import Summit.Native
+import "gallery"
+
+Item {
+    id: root
+
+    // "/C:/Users/…/Pictures/Wallpapers": the gallery prefixes paths with "file://", so they take this form
+    readonly property string libraryPath: Backend.libraryPath
+    readonly property url library: "file://" + libraryPath
+    readonly property string thumbs: Backend.thumbsUrl
+
+    property string current: ""
+    property string previous: ""     // what was on before the last change, for Undo
+    property var busy: ({})          // Wallhaven ids being downloaded
+    property int tab: 0              // 0 library, 1 discover
+    property bool open: false
+    property string toastText: ""
+    property bool toastUndo: false
+    readonly property int galleryStyle: Backend.galleryStyle
+    // the resolution pictures are asked for: the largest screen in real pixels, never below 4K (`wall size`)
+    property size wanted: Qt.size(3840, 2160)
+
+    readonly property alias files: filesModel
+    readonly property alias results: discoverStore.results
+    readonly property alias discover: discoverStore
+
+    // commands in flight, by tag: while a switch runs, what the desktop shows is about to change again
+    property var inFlight: ({})
+    function run(args, tag) {
+        const argv = Array.isArray(args) ? args : String(args).split(" ").filter(a => a !== "")
+        const f = Object.assign({}, inFlight); f[tag] = (f[tag] || 0) + 1; inFlight = f
+        Backend.run(argv, tag)
+    }
+    function switching() {
+        for (const k in inFlight) if (inFlight[k] > 0 && /^(set|step|random|auto|get\.[\w-]+)$/.test(k)) return true
+        return false
+    }
+
+    Connections {
+        target: Backend
+        function onDone(tag, code, out, error) {
+            const f = Object.assign({}, root.inFlight); f[tag] = Math.max(0, (f[tag] || 0) - 1); root.inFlight = f
+            if (tag.startsWith("get.")) {
+                const id = tag.slice(4)
+                const b = Object.assign({}, root.busy); delete b[id]; root.busy = b
+                const last = out.split("\n").pop()
+                if (code === 0 && last.startsWith("/")) root.changed(last)
+                else root.tell("Could not download that one", false)
+            } else if (tag === "size") {
+                const m = out.match(/^(\d+)x(\d+)$/)
+                if (code === 0 && m) root.wanted = Qt.size(Number(m[1]), Number(m[2]))
+            } else if (tag === "thumbs" || tag === "accent" || tag === "lock") {
+                if (code !== 0 && error !== "") root.tell(error, false)
+            } else if (code === 0 && out.length > 0) {
+                const path = out.split("\n").pop()
+                if (tag === "current") root.current = path
+                else root.changed(path)
+            } else if (code !== 0 && error !== "") {
+                root.tell(error, false)
+            }
+        }
+        // the wallpaper changed outside the gallery: Settings, the terminal, a schedule
+        function onWallpaperChanged(path) {
+            if (path === "" || path === root.current || root.switching()) return
+            if (root.current !== "") root.previous = root.current
+            root.current = path
+        }
+        function onToggleRequested() { root.open = !root.open }
+        function onNotice(text) { root.tell(text, false) }
+    }
+
+    function tell(text, undoable) {
+        toastText = text
+        toastUndo = undoable
+        toastTimer.restart()
+    }
+    Timer { id: toastTimer; interval: 6000; onTriggered: root.toastText = "" }
+
+    // the gallery hands over its own file paths (C:/…); kept in the /C:/… form throughout
+    function urlPath(path) { return /^[A-Za-z]:/.test(path) ? "/" + path : path }
+
+    // the wallpaper really changed: remember the last one, so the change can be taken back
+    function changed(path) {
+        if (path === current) return
+        if (current !== "") previous = current
+        current = path
+        tell("Wallpaper changed", true)
+    }
+    function use(path) {
+        const p = urlPath(path)
+        if (p === current) return
+        changed(p)
+        run(["set", p], "set")
+    }
+    function get(id) {
+        if (busy[id]) return
+        const b = Object.assign({}, busy); b[id] = true; busy = b
+        run(["add", "--use", id], "get." + id)
+    }
+    function undo() {
+        const back = previous
+        if (back === "") return
+        previous = ""
+        toastText = ""
+        current = back
+        run(["set", back], "set")
+    }
+
+    Component.onCompleted: { run("current", "current"); run("size", "size") }
+    onOpenChanged: {
+        Backend.noteGalleryOpen(open)
+        if (open) {
+            run("current", "current")
+            run("thumbs", "thumbs")
+            // nothing in the library yet: the first thing to see is something to pick
+            if (filesModel.status === FolderListModel.Ready && filesModel.count === 0) tab = 1
+        } else {
+            toastText = ""
+        }
+    }
+
+    FolderListModel {
+        id: filesModel
+        folder: root.library
+        nameFilters: Backend.nameFilters
+        showDirs: false
+        caseSensitive: false
+        sortField: FolderListModel.Time     // newest first: what you just added is at the top
+    }
+    // thumbnails that exist so far: a tile shows its thumbnail once `wall thumbs` has made it, the picture
+    // itself (decoded at thumbnail size) until then
+    FolderListModel {
+        id: thumbFiles
+        folder: root.thumbs
+        nameFilters: ["*.jpg"]
+        showDirs: false
+        onCountChanged: root.thumbSetRevision++
+    }
+    property int thumbSetRevision: 0
+    readonly property var thumbSet: {
+        thumbSetRevision
+        const set = {}
+        for (let i = 0; i < thumbFiles.count; i++) set[thumbFiles.get(i, "fileBaseName")] = true
+        return set
+    }
+    function has(id) {   // is this Wallhaven picture already in the library?
+        filesModel.count      // re-evaluate when the folder changes
+        return filesModel.indexOf(root.library + "/wallhaven-" + id + ".jpg") >= 0
+    }
+
+    Discover { id: discoverStore; app: root }
+
+    Popup { id: popup; app: root }
+
+    Loader {
+        id: settingsWindow
+        objectName: "settingsLoader"
+        active: false
+        source: "Settings.qml"
+        onLoaded: {
+            if (Backend.offscreen) {          // tools/render.py
+                item.flags = item.flags | Qt.WindowDoesNotAcceptFocus
+                item.x = -20000; item.y = -20000
+            }
+            item.show()
+        }
+    }
+    Connections {
+        target: Backend
+        function onSettingsRequested() {
+            if (!settingsWindow.active) settingsWindow.active = true
+            else { settingsWindow.item.show(); settingsWindow.item.raise(); settingsWindow.item.requestActivate() }
+        }
+    }
+}

@@ -1,0 +1,112 @@
+"""The gallery as Windows runs it: staged from the Plasma widget, every look on both tabs and the Settings window
+load without a single QML warning. Fails at once when a change to the Plasma gallery needs something the
+Windows shims (Summit.Kit) do not provide yet."""
+import re
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QMetaObject, QObject, QUrl, Slot, qInstallMessageHandler
+from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, qmlRegisterSingletonInstance
+from PySide6.QtQuick import QQuickItem
+from PySide6.QtQuickControls2 import QQuickStyle
+from PySide6.QtWidgets import QApplication
+
+import assemble
+from summit_wallpapers.backend import Backend
+
+
+class QuietBackend(Backend):
+    """The real backend, but wall commands are only recorded: nothing changes on this computer."""
+
+    def __init__(self):
+        super().__init__()
+        self.quiet = True
+        self.calls = []
+
+    @Slot("QVariantList", str)
+    def run(self, argv, tag):
+        self.calls.append((list(argv), tag))
+
+
+@pytest.fixture(scope="module")
+def gallery(tmp_path_factory):
+    QQuickStyle.setStyle("FluentWinUI3")
+    app = QApplication.instance() or QApplication([])
+    qml = assemble.stage(tmp_path_factory.mktemp("qml"))
+    backend = QuietBackend()
+    qmlRegisterSingletonInstance(QuietBackend, "Summit.Native", 1, 0, "Backend", backend)
+    messages: list[str] = []
+    qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(qml))
+    engine.warnings.connect(lambda ws: messages.extend(w.toString() for w in ws))
+    engine.load(QUrl.fromLocalFile(str(qml / "Main.qml")))
+    yield app, engine, qml, backend, messages
+    backend.shutdown()
+
+
+_alive: list = []     # components and what they made, kept as the app keeps its views
+
+
+def _create(engine, path: Path, properties: dict | None = None, parent=None) -> QObject:
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
+    obj = component.createWithInitialProperties(properties or {})
+    assert obj is not None, "\n".join(e.toString() for e in component.errors())
+    if parent is not None:
+        obj.setParent(parent)
+        if isinstance(obj, QQuickItem):
+            obj.setParentItem(parent)
+    _alive.extend((component, obj))
+    return obj
+
+
+def test_main_loads(gallery):
+    app, engine, qml, backend, messages = gallery
+    assert engine.rootObjects(), messages
+    app.processEvents()
+    assert [argv for argv, tag in backend.calls] == [["current"], ["size"]]
+    assert messages == []
+
+
+@pytest.mark.parametrize("view", ["Clear", "Float", "Stage"])
+@pytest.mark.parametrize("tab", [0, 1])
+def test_every_look_loads_on_both_tabs(gallery, view, tab):
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    root.setProperty("tab", tab)
+    source = QQuickItem(root)
+    _alive.append(source)
+    desk = _create(engine, qml / "gallery" / "Scene.qml", {"sourceItem": source}, parent=root)
+    item = _create(engine, qml / "views" / f"{view}.qml", {"app": root, "desk": desk}, parent=root)
+    assert QMetaObject.invokeMethod(item, "opened")
+    for _ in range(5):
+        app.processEvents()
+    assert messages == []
+
+
+def test_settings_window_loads(gallery):
+    app, engine, qml, backend, messages = gallery
+    _create(engine, qml / "Settings.qml")
+    app.processEvents()
+    assert messages == []
+
+
+def test_no_kde_import_is_left(gallery):
+    _, _, qml, _, _ = gallery
+    offenders = [p.name for p in qml.rglob("*.qml") if re.search(r"^import org\.kde\.", p.read_text(encoding="utf-8"), re.M)]
+    assert offenders == []
+
+
+def test_every_icon_the_gallery_asks_for_has_a_windows_glyph(gallery):
+    """A new icon in the Plasma gallery would otherwise show as an empty button on Windows."""
+    _, _, qml, _, _ = gallery
+    glyphs = (qml / "Summit" / "Kit" / "glyphs.js").read_text(encoding="utf-8")
+    paths = set(re.findall(r'^    "([a-z0-9-]+)": "M', glyphs, re.M))
+    names = dict(re.findall(r'^    "([a-z0-9-]+)": "([a-z0-9-]+)",?$', glyphs, re.M))
+    asked = set()
+    for f in list((qml / "gallery").glob("*.qml")) + list((qml / "views").glob("*.qml")):
+        text = f.read_text(encoding="utf-8")
+        asked |= set(re.findall(r'(?:icon|iconName|source|icon\.name)\s*:\s*[^"\n]*"([a-z0-9-]+(?:-symbolic)?)"', text))
+    asked = {a for a in asked if a.endswith("-symbolic") or a in names or a in ("view-refresh",)}
+    missing = sorted(a for a in asked if names.get(a, a) not in paths)
+    assert asked and missing == []

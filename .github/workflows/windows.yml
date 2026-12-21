@@ -1,0 +1,32 @@
+# Summit Wallpapers for Windows: its tests, on Windows, whenever it or the Plasma gallery it is built from
+# changes. A change to the shared gallery that Windows cannot run yet fails here, not on someone's desktop.
+name: Windows
+
+on:
+  push:
+    paths: ["windows/**", "widgets-panel/wallpapers/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", "widgets-panel/wallpapers/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: |
+          uv venv --python "${{ env.pythonLocation }}\python.exe"
+          uv sync --locked
+      - name: Test
+        run: uv run python -m pytest -q

@@ -1,0 +1,29 @@
+[project]
+name = "summit-wallpapers"
+version = "0"   # the real version is the repository's VERSION file (see summit_wallpapers/version.py)
+description = "Summit Wallpapers for Windows: the Summit wallpaper gallery in your notification area"
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = ">=3.13,<3.14"
+# Qt only. Every binary it brings is signed by The Qt Company, and Python's own by the Python Software
+# Foundation, so Windows' Smart App Control lets all of it run. (Pillow and the WinRT bindings were left out
+# for that reason: their DLLs are unsigned. Qt's QImage does the picture work, ctypes the Windows calls.)
+dependencies = [
+    "PySide6-Essentials>=6.12,<6.13",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "mss>=10",          # tools/capture.py: the README loops
+]
+
+[tool.uv]
+package = false
+# A python.org build: signed, so Smart App Control runs it. uv's own builds are unsigned (Smart App Control
+# blocks their DLLs), and the Microsoft Store build redirects AppData and HKCU writes into its package.
+#   uv venv --python "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe"; uv sync
+python-preference = "only-system"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

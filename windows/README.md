@@ -1,0 +1,114 @@
+# Summit Wallpapers for Windows
+
+**A glass wallpaper gallery in your notification area.** Your own pictures, plus endless top-rated 4K photos
+from Wallhaven. Click one and it is your desktop and lock screen. Free and open source, with no ads, no account
+and no telemetry.
+
+![The gallery on Windows 11: Discover's 4K photos as cards on clear glass](docs/clear-discover.webp)
+
+This is the wallpaper gallery from [Summit](../README.md), a glass desktop for KDE Plasma, running on Windows
+10 and 11. It is the same gallery: Windows takes its QML straight from the Plasma widget at build time.
+
+| Float | Stage |
+|:--:|:--:|
+| ![Float: pictures edge to edge, the glass controls floating over them](docs/float-discover.webp) | ![Stage: the picture under the pointer fills the gallery, a shelf of pictures below](docs/stage-discover.webp) |
+
+## What it does
+
+- **Click the mountain in the tray** and the gallery pours out of it, above the taskbar. Click a picture to
+  use it. Esc or a click anywhere else puts it away. Three looks: Float, Clear and Stage.
+- **Scroll on the tray icon** for the next or previous wallpaper, without opening anything. **Middle-click** for
+  a random one. **Win+Ctrl+W** opens the gallery from anywhere. If another app holds that shortcut, Summit picks
+  a free one; Settings shows which, and lets you choose your own.
+- **Library** is the Wallpapers folder in your Pictures. Drop any picture in and it shows up.
+- **Discover** pages through Wallhaven's top-rated photos, by topic or by search. It asks only for pictures at
+  least as large as your largest screen, and never below 4K. Safe-for-work only: the General category, plus
+  Anime for your own searches, with fan-service tags left out.
+- **The lock screen follows the desktop**, with no admin rights needed.
+- **Change automatically:** every hour, every day or at each sign-in. It picks from your library, or brings a new
+  top-rated photo each time, like Windows Spotlight but from pictures you choose and with no tips. The last 30
+  new photos are kept.
+- **Accent colour from each wallpaper** (off by default):
+  - picked in a perceptual colour space, scored like Android's Material You
+  - checked so that text on it meets WCAG AA in dark and in light mode
+  - turning it off brings back the accent you had
+- **Full quality:** Windows recompresses wallpapers to 85 % JPEG quality, and one switch keeps them as they are.
+- **Light at rest.** In the tray it used no measurable processor time over a minute (under 0.03 % of one core)
+  and about 100 MB of memory, measured on a Windows 11 laptop. The gallery lets go of its pictures two minutes
+  after it closes. Motion follows Windows' Animation effects setting, or your own choice in Settings.
+
+![Settings, laid out like Windows 11's own](docs/settings.webp)
+
+## Why you can trust it
+
+- **Open source** (GPL-3.0): every line is in this folder.
+- **No ads, no account, no telemetry.** It goes online only for Discover, for the pictures you download, and for
+  "Change automatically › New from Discover".
+- **Every program file it runs is signed**, by Microsoft, the Python Software Foundation or The Qt Company.
+  That is why Windows' Smart App Control, which blocks unsigned programs outright, lets it run.
+- **When it takes over from Windows Spotlight** on your desktop, it says so once, and where to turn Spotlight
+  back on.
+
+## Run it
+
+The signed installer comes with the first release. Until then, it runs from this folder:
+
+1. Install [Python 3.13 from python.org](https://www.python.org/downloads/windows/) and
+   [uv](https://docs.astral.sh/uv/). Use the python.org build: its files are signed, so Smart App Control
+   allows them. The Microsoft Store build keeps writes to AppData and the registry in a sandbox of its own.
+2. In PowerShell:
+   ```powershell
+   git clone https://github.com/VicegerentPrince/summit-desktop
+   cd summit-desktop\windows
+   uv venv --python "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe"
+   uv sync
+   .venv\Scripts\pythonw.exe summit-wallpapers.pyw
+   ```
+3. The mountain appears in the tray. On the first run Summit:
+   - shows it on the taskbar rather than in the hidden icons
+   - starts with Windows from then on (one switch in Settings to stop)
+   - says in a notification where everything is
+
+### From a terminal
+
+```powershell
+uv run python -m summit_wallpapers.wall next        # or prev, random, daily
+uv run python -m summit_wallpapers.wall fetch -n 8 aurora
+uv run python -m summit_wallpapers.wall accent on   # or off, status
+```
+
+`wall` with no command lists them all. With Smart App Control on, use `python -m …` rather than the `.exe`
+launchers uv generates: those are unsigned and get blocked.
+
+## Undo
+
+1. In Settings, turn off **Accent colour from each wallpaper**; your own accent comes back. Then turn off
+   **Start with Windows**.
+2. Right-click the tray icon › Quit, and delete this folder.
+3. Delete `%APPDATA%\Summit` (settings) and `%LOCALAPPDATA%\Summit` (thumbnails and logs). Your pictures stay in
+   `Pictures\Wallpapers`.
+
+## How it is built
+
+| file | what |
+|---|---|
+| `assemble.py` | stages the Plasma widget's gallery (`widgets-panel/wallpapers/contents/ui`), with its KDE imports pointed at `Summit.Kit` |
+| `summit_wallpapers/qml/Summit/Kit/` | the few Kirigami and Plasma types the gallery uses, for Windows; Fluent icons |
+| `summit_wallpapers/qml/` | `Main.qml` and `Popup.qml` (ports of the widget's), `Settings.qml` |
+| `summit_wallpapers/wall.py` | the widget's `wall`: the library, Wallhaven, thumbnails, the OKLab accent picker |
+| `summit_wallpapers/platform_win.py`, `lockscreen.py` | Windows itself: IDesktopWallpaper, the lock screen (WinRT), accent registry, raw input, the hotkey |
+| `summit_wallpapers/backend.py`, `app.py` | what the QML asks for; the tray icon and everything around it |
+| `tests/` | `uv run python -m pytest` |
+| `tools/render.py` | draws the gallery off-screen, for checks and these screenshots |
+
+The Plasma widget is never changed for Windows. If the gallery starts using something `Summit.Kit` does not
+provide, `assemble.py` stops, and a test fails when the gallery asks for an icon with no Windows glyph.
+
+## Credits
+
+- Glass after **Liquid Glass** by Jack Faith ([jaxparrow07](https://github.com/jaxparrow07/liquidglass-kde-widgets)), GPL-3.0.
+- Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT
+  (`summit_wallpapers/qml/Summit/Kit/FLUENT-LICENSE`).
+- Photos in Discover come from [Wallhaven](https://wallhaven.cc), and each belongs to its photographer. The
+  screenshots show them over *Mountain* by Andy Betts, a wallpaper from KDE Plasma, CC BY-SA 4.0.
+- Licence: GNU General Public License 3.0, as the rest of Summit.

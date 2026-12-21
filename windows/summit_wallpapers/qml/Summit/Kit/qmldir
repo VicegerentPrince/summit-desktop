@@ -1,0 +1,11 @@
+module Summit.Kit
+# The few Kirigami and Plasma types the shared gallery uses, for Windows. assemble.py points the gallery's
+# org.kde.* imports here; nothing in this folder is used on Plasma.
+singleton Units 1.0 Units.qml
+singleton Theme 1.0 Theme.qml
+Icon 1.0 Icon.qml
+ShadowedImage 1.0 ShadowedImage.qml
+WheelHandler 1.0 WheelHandler.qml
+Action 1.0 Action.qml
+BusyIndicator 1.0 BusyIndicator.qml
+PlaceholderMessage 1.0 PlaceholderMessage.qml
