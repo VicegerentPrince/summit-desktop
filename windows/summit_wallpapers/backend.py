@@ -253,7 +253,12 @@ class Backend(QObject):
     @Slot(bool)
     def noteGalleryOpen(self, open_: bool) -> None:
         """The tray icon fills while the gallery is open."""
+        log.info("gallery %s", "opens" if open_ else "closes")
         self.galleryOpenChanged.emit(open_)
+
+    @Slot(str)
+    def trace(self, text: str) -> None:
+        log.info("%s", text)
 
     @Slot()
     def noteFocusLost(self) -> None:

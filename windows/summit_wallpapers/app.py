@@ -134,7 +134,6 @@ class App(QObject):
         if not self.engine.rootObjects():
             raise RuntimeError("the gallery did not load; see the log in %LOCALAPPDATA%\\Summit\\Logs")
         self.root = self.engine.rootObjects()[0]
-        self.gallery = self.root.findChild(QQuickWindow, "gallery")
 
         self._gallery_open = False
         self._dark_taskbar = platform_win.taskbar_dark()
@@ -188,6 +187,8 @@ class App(QObject):
         return menu
 
     def _on_tray(self, reason) -> None:
+        log.info("tray: %s (gallery open: %s, focus lost %.2f s ago)", reason, self._gallery_open,
+                 time.monotonic() - self.backend.last_focus_loss)
         if reason == QSystemTrayIcon.Trigger:
             # a click on the icon while the gallery is open first takes the focus from it, which closes it:
             # that click must not open it again

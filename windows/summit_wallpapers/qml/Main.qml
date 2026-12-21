@@ -123,7 +123,11 @@ Item {
         run(["set", back], "set")
     }
 
-    Component.onCompleted: { run("current", "current"); run("size", "size") }
+    Component.onCompleted: {
+        popup = popupComponent.createObject(null, { app: root })
+        run("current", "current")
+        run("size", "size")
+    }
     onOpenChanged: {
         Backend.noteGalleryOpen(open)
         if (open) {
@@ -167,26 +171,27 @@ Item {
 
     Discover { id: discoverStore; app: root }
 
-    Popup { id: popup; app: root }
+    // The gallery and Settings are top-level windows made with no parent. Declared inside this Item, Qt (6.7
+    // and later) would make them child windows of it, and since this Item is never on screen, they could
+    // never show.
+    Component { id: popupComponent; Popup {} }
+    Component { id: settingsComponent; Settings {} }
+    property var popup: null
+    property var settingsWindow: null
 
-    Loader {
-        id: settingsWindow
-        objectName: "settingsLoader"
-        active: false
-        source: "Settings.qml"
-        onLoaded: {
-            if (Backend.offscreen) {          // tools/render.py
-                item.flags = item.flags | Qt.WindowDoesNotAcceptFocus
-                item.x = -20000; item.y = -20000
-            }
-            item.show()
-        }
-    }
     Connections {
         target: Backend
         function onSettingsRequested() {
-            if (!settingsWindow.active) settingsWindow.active = true
-            else { settingsWindow.item.show(); settingsWindow.item.raise(); settingsWindow.item.requestActivate() }
+            if (!root.settingsWindow) {
+                root.settingsWindow = settingsComponent.createObject(null)
+                if (Backend.offscreen) {          // tools/render.py
+                    root.settingsWindow.flags = root.settingsWindow.flags | Qt.WindowDoesNotAcceptFocus
+                    root.settingsWindow.x = -20000; root.settingsWindow.y = -20000
+                }
+            }
+            root.settingsWindow.show()
+            root.settingsWindow.raise()
+            if (!Backend.offscreen) root.settingsWindow.requestActivate()
         }
     }
 }

@@ -79,7 +79,7 @@ def main() -> int:
         print("\n".join(warnings) or "Main.qml did not load")
         return 1
     root = engine.rootObjects()[0]
-    gallery = root.findChild(QQuickWindow, "gallery")
+    gallery = next(w for w in app.topLevelWindows() if isinstance(w, QQuickWindow) and w.objectName() == "gallery")
     pump(app, 1.5)
     # Off-screen, a view's layers keep the first picture they drew, so tiles still loading stay blank in it.
     # One look at Discover first fills the image cache; every view drawn after that has its pictures at once.
