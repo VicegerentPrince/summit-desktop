@@ -36,6 +36,11 @@ def url_path(path: str) -> str:
     return "/" + p if len(p) > 1 and p[1] == ":" else p
 
 
+def _packaged() -> bool:
+    from .package import is_packaged
+    return is_packaged()
+
+
 def _setting(key: str):
     return lambda backend: backend._settings[key]
 
@@ -136,6 +141,7 @@ class Backend(QObject):
     version = Property(str, lambda s: VERSION, constant=True)
     homepage = Property(str, lambda s: HOMEPAGE, constant=True)
     installed = Property(bool, lambda s: bool(getattr(sys, "frozen", False)), constant=True)
+    store = Property(bool, lambda s: _packaged(), constant=True)          # updated by the Microsoft Store
     offscreen = Property(bool, lambda s: s.quiet, constant=True)       # tools/render.py: windows open off-screen
     logoUrl = Property(str, lambda s: QUrl.fromLocalFile(str(icons.logo_path())).toString() if icons.logo_path()
                        else "", constant=True)

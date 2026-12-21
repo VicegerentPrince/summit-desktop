@@ -160,7 +160,8 @@ ApplicationWindow {
                         font.weight: Font.DemiBold
                     }
                     Text {
-                        text: "Version " + Backend.version + (Backend.installed ? "" : " · running from source")
+                        text: "Version " + Backend.version + (Backend.store ? " · updated by the Microsoft Store"
+                                                              : Backend.installed ? "" : " · running from source")
                         color: settings.subtle
                         font.family: settings.fontFamily
                         font.pixelSize: 13
@@ -408,6 +409,7 @@ ApplicationWindow {
                     Switch { checked: Backend.startAtLogin; onToggled: Backend.setStartAtLogin(checked) }
                 }
                 Card {
+                    visible: !Backend.store
                     glyph: "arrow-sync"
                     title: "Install updates automatically"
                     note: Backend.installed ? "New versions download in the background and install the next time Summit starts."

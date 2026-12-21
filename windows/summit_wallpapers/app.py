@@ -28,14 +28,16 @@ from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import icons, platform_win, wall
+from . import icons, package, platform_win, wall
 from .backend import Backend
 from .version import USER_AGENT, VERSION
 
 APP_NAME = "Summit Wallpapers"
 APP_ID = "VicegerentPrince.SummitWallpapers"
-FROZEN = getattr(sys, "frozen", False)
 HERE = Path(__file__).resolve().parent
+# a built copy (the Store package): the QML is staged beside the code, and BUILD marks it
+FROZEN = getattr(sys, "frozen", False) or (HERE / "BUILD").exists()
+PACKAGED = package.is_packaged()
 SERVER = "SummitWallpapers-" + hashlib.sha1(os.environ.get("USERNAME", "").encode()).hexdigest()[:10]
 HOTKEY_ID = 0x5357
 TIP = "Summit Wallpapers\nClick for the gallery · scroll to change · middle-click for a random one"
@@ -316,22 +318,28 @@ class App(QObject):
         return self._hotkey_ok
 
     def start_command(self) -> str:
-        if FROZEN:
+        if getattr(sys, "frozen", False):
             return f'"{sys.executable}" --background'
         pythonw = Path(sys.executable).with_name("pythonw.exe")
         return f'"{pythonw}" "{HERE.parent / "summit-wallpapers.pyw"}" --background'
 
     def starts_at_login(self) -> bool:
+        if PACKAGED:
+            return package.startup_enabled()
         return platform_win.starts_at_login(APP_NAME)
 
     def set_start_at_login(self, on: bool) -> None:
-        platform_win.set_start_at_login(APP_NAME, self.start_command() if on else None)
+        if PACKAGED:                           # the package's startup task; a Run entry would not take
+            package.set_startup(on)
+        else:
+            platform_win.set_start_at_login(APP_NAME, self.start_command() if on else None)
 
     def _first_run(self) -> None:
         """Once: the icon goes on the taskbar (not into the hidden-icons menu), Summit starts with Windows from
         now on, and a notification says where everything is."""
-        process = getattr(sys, "_base_executable", sys.executable) if not FROZEN else sys.executable
-        platform_win.promote_tray_icon(process, APP_NAME)
+        if not PACKAGED:
+            process = getattr(sys, "_base_executable", sys.executable) if not FROZEN else sys.executable
+            platform_win.promote_tray_icon(process, APP_NAME)
         self.set_start_at_login(True)
         starter = not wall.library()
         if starter:                               # nothing to look at yet: 12 top-rated 4K photos to start with
@@ -351,8 +359,12 @@ class App(QObject):
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv if argv is None else argv
-    platform_win.set_app_id(APP_ID)
+    argv = list(sys.argv if argv is None else argv)
+    if PACKAGED:
+        # from the Start menu: the gallery; from the startup task at sign-in: just the tray icon
+        argv.append("--background" if package.started_at_sign_in() else "--gallery")
+    else:
+        platform_win.set_app_id(APP_ID)        # a packaged app has its own identity already
     QQuickStyle.setStyle("FluentWinUI3")
     app = QApplication(argv)
     # already running: a start from the Start menu opens its gallery; a start with Windows does nothing

@@ -8,6 +8,16 @@ on:
   pull_request:
     paths: ["windows/**", "widgets-panel/wallpapers/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
+    inputs:
+      identity_name:
+        description: "Package/Identity/Name from Partner Center"
+        required: false
+      publisher:
+        description: "Package/Identity/Publisher from Partner Center (CN=...)"
+        required: false
+      publisher_name:
+        description: "Package/Properties/PublisherDisplayName from Partner Center"
+        required: false
 
 permissions:
   contents: read
@@ -30,3 +40,40 @@ jobs:
           uv sync --locked
       - name: Test
         run: uv run python -m pytest -q
+
+  # The Microsoft Store package. Run by hand (Actions › Windows › Run workflow) with the identity Partner
+  # Center gives the app; the Store signs what it receives, so the .msix here is unsigned.
+  store-package:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: |
+          uv venv --python "${{ env.pythonLocation }}\python.exe"
+          uv sync --locked
+      - name: Package contents
+        run: >
+          uv run python tools/build_package.py
+          --name "${{ inputs.identity_name || 'VicegerentPrince.SummitWallpapers' }}"
+          --publisher "${{ inputs.publisher || 'CN=VicegerentPrince' }}"
+          --publisher-name "${{ inputs.publisher_name || 'Muhammad Muneeb' }}"
+      - name: Pack
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          $version = (Get-Content ..\VERSION).Trim()
+          & $sdk.FullName pack /o /d build\package /p "build\SummitWallpapers-$version.msix"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: summit-wallpapers-msix
+          path: windows/build/*.msix
