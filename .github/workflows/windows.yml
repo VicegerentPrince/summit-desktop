@@ -63,8 +63,8 @@ jobs:
       - name: Package contents
         run: >
           uv run python tools/build_package.py
-          --name "${{ inputs.identity_name || 'VicegerentPrince.SummitWallpapers' }}"
-          --publisher "${{ inputs.publisher || 'CN=VicegerentPrince' }}"
+          --name "${{ inputs.identity_name || 'MuhammadMuneeb.SummitWallpapers' }}"
+          --publisher "${{ inputs.publisher || 'CN=CC58BB08-83A7-4C21-AA76-63D58F9264FB' }}"
           --publisher-name "${{ inputs.publisher_name || 'Muhammad Muneeb' }}"
       - name: Pack
         shell: pwsh

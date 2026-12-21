@@ -2,8 +2,7 @@
 
     uv run python tools/build_package.py [--name N --publisher P --publisher-name D]
 
-The identity values come from Partner Center (the app's Product identity page); without them, placeholders that
-are fine for a local test install.
+The identity values are the app's, from Partner Center (Product identity); the defaults are Summit Wallpapers'.
 
 What goes in, and why it runs under Smart App Control with no certificate of ours:
   runtime/     Python's official embeddable runtime (every .exe/.dll/.pyd signed by the Python Software
@@ -217,8 +216,10 @@ def build(name: str, publisher: str, publisher_name: str) -> Path:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", default="VicegerentPrince.SummitWallpapers", help="Package/Identity/Name")
-    ap.add_argument("--publisher", default="CN=VicegerentPrince", help="Package/Identity/Publisher (CN=...)")
+    # Partner Center › Summit Wallpapers › Product identity (Store ID 9N8ZBZV65MTP)
+    ap.add_argument("--name", default="MuhammadMuneeb.SummitWallpapers", help="Package/Identity/Name")
+    ap.add_argument("--publisher", default="CN=CC58BB08-83A7-4C21-AA76-63D58F9264FB",
+                    help="Package/Identity/Publisher (CN=...)")
     ap.add_argument("--publisher-name", default="Muhammad Muneeb", help="Package/Properties/PublisherDisplayName")
     a = ap.parse_args()
     build(a.name, a.publisher, a.publisher_name)

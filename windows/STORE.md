@@ -1,7 +1,9 @@
 # Microsoft Store submission
 
-What Partner Center asks for, ready to paste. The package comes from CI: Actions › Windows › Run workflow, with
-the three Product identity values from Partner Center.
+What Partner Center asks for, ready to paste. The package comes from CI: Actions › Windows › Run workflow (the app's identity is built in).
+
+- Store ID: 9N8ZBZV65MTP, https://apps.microsoft.com/detail/9N8ZBZV65MTP
+- Package family name: MuhammadMuneeb.SummitWallpapers_wf70k0axm9a06
 
 ## Restricted capability: unvirtualizedResources
 
