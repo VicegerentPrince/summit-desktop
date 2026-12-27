@@ -10,9 +10,10 @@ sends no data about you or your computer to the author or to anyone else.
   `%LOCALAPPDATA%\Summit`.
 - The pictures you download, in the Wallpapers folder in your Pictures.
 
-None of it leaves your computer. To remove all of it after uninstalling, delete those two folders; your
-pictures stay where they are. If you turned on "Accent colour from each wallpaper", turn it off before
-uninstalling to get your own accent back.
+None of it leaves your computer. The Microsoft Store version keeps the first two inside its own package folder, and
+Windows deletes them when you uninstall it; run from source, delete those two folders yourself. Your pictures stay
+where they are. If you turned on "Accent colour from each wallpaper", turn it off before uninstalling to get your own
+accent back.
 
 ## When it goes online
 
@@ -27,11 +28,11 @@ Nothing else goes online.
 
 ## What it changes in Windows
 
-The wallpaper, and only when you ask, the lock screen picture, the accent colour and the wallpaper quality
-setting. Turning an option off puts back what you had before.
+The wallpaper, and the lock screen picture with it unless you turn that off. The accent colour only if you turn that
+on; turning it off again puts back the one you had.
 
 ## Contact
 
 Questions about this policy: open an issue at https://github.com/VicegerentPrince/summit-desktop/issues.
 
-Last updated: 21 December 2026.
+Last updated: 27 December 2026.

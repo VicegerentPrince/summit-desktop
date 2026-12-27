@@ -1,6 +1,6 @@
 """Build the Microsoft Store package's contents: build/package, ready for `makeappx pack` (done by CI).
 
-    uv run python tools/build_package.py [--name N --publisher P --publisher-name D]
+    uv run python tools/build_package.py [--name N --publisher P --publisher-name D] [--out FOLDER]
 
 The identity values are the app's, from Partner Center (Product identity); the defaults are Summit Wallpapers'.
 
@@ -13,6 +13,9 @@ The build refuses to finish if any program file in the package is unsigned.
 
 There is no launcher of our own: Windows starts runtime/pythonw.exe (or runtime/python.exe for the `wall`
 alias) with no arguments, and app/sitecustomize.py, which Python runs first, starts Summit or `wall`.
+
+An installed package is not a folder of the same files: Windows looks for its DLLs only where the manifest says, and
+keeps its registry and AppData writes private. tools/check_package.ps1 installs one and checks both (done by CI).
 """
 from __future__ import annotations
 
@@ -30,6 +33,9 @@ sys.path.insert(0, str(HERE))
 
 PYTHON = "3.13.17"                 # the python.org release the venv uses too
 PYSIDE = "6.12.1"
+# The Store takes each package version once. Raise this to send another package of the same Summit version, and put
+# it back to 0 when VERSION goes up: Summit 1.3.3 with REVISION 1 is package 1.3.301.0.
+REVISION = 1
 OUT = HERE / "build" / "package"
 CACHE = HERE / "build" / "cache"
 
@@ -47,12 +53,13 @@ TRIM = [
 ]
 
 SITECUSTOMIZE = '''"""Started bare by Windows (the Store package has no launcher of its own): pythonw.exe runs Summit Wallpapers,
-python.exe run as the `wall` alias runs the wall command with the arguments given."""
+and python.exe under the name `wall` runs the wall command with the arguments given."""
 import os
 import sys
 
 _args = sys.orig_argv[1:]
-_exe = os.path.basename(sys.executable).lower()
+# In a terminal, Windows starts runtime/python.exe under the alias' own name, and that is what Python believes it is
+_names = {os.path.basename(p).lower().removesuffix(".exe") for p in (sys.executable, sys.orig_argv[0])}
 
 
 def _run(main, argv):
@@ -64,10 +71,13 @@ def _run(main, argv):
     os._exit(code or 0)
 
 
-if _exe == "pythonw.exe" and not _args:
+if "pythonw" in _names and not _args:
     from summit_wallpapers.app import main
     _run(main, ["Summit Wallpapers"])
-if _exe == "python.exe" and (not _args or (not _args[0].startswith("-") and not os.path.exists(_args[0]))):
+# Everything typed after `wall` is for it, never a Python script to run. The one exception is wall's own helper, which
+# it starts as `python -m summit_wallpapers.wall after-switch ...` and which finds its way without this. (Python answers
+# its own options, like --help, before it gets here: `wall` and `wall help` are ours.)
+if "wall" in _names and _args[:1] != ["-m"]:
     from summit_wallpapers.wall import main
     _run(main, _args)
 '''
@@ -76,19 +86,15 @@ MANIFEST = '''<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap6="http://schemas.microsoft.com/appx/manifest/uap/windows10/6"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+  IgnorableNamespaces="uap uap3 uap6 desktop rescap">
   <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Summit Wallpapers</DisplayName>
     <PublisherDisplayName>{publisher_name}</PublisherDisplayName>
     <Logo>Assets\\StoreLogo.png</Logo>
-    <!-- the wallpaper quality, Spotlight and accent settings are the user's own Windows settings: writes to them
-         must reach Windows, not a private copy (needs the unvirtualizedResources capability below) -->
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
@@ -113,13 +119,30 @@ MANIFEST = '''<?xml version="1.0" encoding="utf-8"?>
       </Extensions>
     </Application>
   </Applications>
+  <Extensions>
+    <!-- where Qt's own plugins find Qt: an installed package does not search PATH -->
+    <uap6:Extension Category="windows.loaderSearchPathOverride">
+      <uap6:LoaderSearchPathOverride>
+        <uap6:LoaderSearchPathEntry FolderPath="runtime\\Lib\\site-packages\\PySide6" />
+      </uap6:LoaderSearchPathOverride>
+    </uap6:Extension>
+  </Extensions>
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>
 '''
+
+
+def manifest(name: str, publisher: str, publisher_name: str, version: str) -> str:
+    return MANIFEST.format(name=name, publisher=publisher, publisher_name=publisher_name, version=version)
+
+
+def package_version(version: str, revision: int) -> str:
+    """Summit's version as the Store wants it: four numbers, the last one 0 (the Store keeps that for itself)."""
+    major, minor, patch = (int(n) for n in (version.split(".") + ["0", "0"])[:3])
+    return f"{major}.{minor}.{patch * 100 + revision}.0"
 
 
 def fetch(url: str, dest: Path) -> Path:
@@ -166,13 +189,13 @@ def logos(assets: Path) -> None:
                 img.save(str(assets / f"{name}.targetsize-{target}_altform-unplated.png"))
 
 
-def build(name: str, publisher: str, publisher_name: str) -> Path:
+def build(name: str, publisher: str, publisher_name: str, out: Path = OUT) -> Path:
     import assemble
     from summit_wallpapers.version import VERSION
 
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    runtime, app = OUT / "runtime", OUT / "app"
+    if out.exists():
+        shutil.rmtree(out)
+    runtime, app = out / "runtime", out / "app"
     print("runtime: Python", PYTHON)
     embed = fetch(f"https://www.python.org/ftp/python/{PYTHON}/python-{PYTHON}-embed-amd64.zip",
                   CACHE / f"python-{PYTHON}-embed-amd64.zip")
@@ -204,14 +227,13 @@ def build(name: str, publisher: str, publisher_name: str) -> Path:
     shutil.copyfile(icons.logo_path(), assets / "summit-logo.png")
     (app / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
 
-    logos(OUT / "Assets")
-    numeric = ".".join((VERSION.split(".") + ["0", "0", "0"])[:3]) + ".0"
-    (OUT / "AppxManifest.xml").write_text(MANIFEST.format(name=name, publisher=publisher, version=numeric,
-                                                           publisher_name=publisher_name), encoding="utf-8")
-    audit(OUT)
-    size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
-    print(f"package contents: {OUT}  ({size / 1048576:.0f} MB)")
-    return OUT
+    logos(out / "Assets")
+    version = package_version(VERSION, REVISION)
+    (out / "AppxManifest.xml").write_text(manifest(name, publisher, publisher_name, version), encoding="utf-8")
+    audit(out)
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    print(f"package contents: {out}  (version {version}, {size / 1048576:.0f} MB)")
+    return out
 
 
 if __name__ == "__main__":
@@ -221,5 +243,6 @@ if __name__ == "__main__":
     ap.add_argument("--publisher", default="CN=CC58BB08-83A7-4C21-AA76-63D58F9264FB",
                     help="Package/Identity/Publisher (CN=...)")
     ap.add_argument("--publisher-name", default="Muhammad Muneeb", help="Package/Properties/PublisherDisplayName")
+    ap.add_argument("--out", type=Path, default=OUT, help="the folder to build in (emptied first)")
     a = ap.parse_args()
-    build(a.name, a.publisher, a.publisher_name)
+    build(a.name, a.publisher, a.publisher_name, a.out.resolve())

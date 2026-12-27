@@ -48,13 +48,14 @@ import urllib.request
 from PySide6.QtCore import QBuffer, QIODevice, QSize, Qt
 from PySide6.QtGui import QImage, QImageReader, QImageWriter
 
-from . import platform_win
+from . import platform_win, sandbox
 from .version import USER_AGENT
 
 log = logging.getLogger("summit.wall")
 QImageReader.setAllocationLimit(1024)          # MB; Qt's default (256) refuses panoramas bigger than about 8K
 
-LOCAL = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Summit")
+LOCAL = os.path.join(sandbox.local_data(os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")),
+                     "Summit")
 CONFIG = os.path.join(os.environ.get("APPDATA") or os.path.expanduser(r"~\AppData\Roaming"), "Summit")
 LIB = os.path.join(platform_win.pictures_folder(), "Wallpapers")
 THUMBS = os.path.join(LOCAL, "Cache", "wallpapers")
@@ -76,6 +77,7 @@ DEFAULTS = {"galleryStyle": 1, "accent": False, "lockScreen": True, "autoUpdate"
             # on in Summit unless you choose "windows" (follow Windows' Animation effects) or "off"
             "animations": "on",
             "eachScreen": False,          # Change automatically: a different picture on each screen
+            "fullQuality": False,         # hand Windows a PNG, which it does not recompress
             "firstRun": True,
             "changeEvery": "never",       # never | hour | day | login
             "changeFrom": "library",      # library | discover (a new top-rated photo each time)
@@ -109,6 +111,17 @@ def save_settings(**changes) -> dict:
         merged = {**settings(), **changes}
         _write_atomic(SETTINGS, json.dumps(merged, indent=2))
     return merged
+
+
+def migrate() -> None:
+    """Once, over the settings of a version that kept Full quality in the Windows registry."""
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return                                        # nothing saved yet: a new installation
+    if "fullQuality" not in saved:
+        save_settings(fullQuality=platform_win.drop_jpeg_quality())
 
 
 def _write_atomic(path: str, text: str) -> None:
@@ -210,14 +223,30 @@ def _cover(img: QImage, w: int, h: int) -> QImage:
     return big.copy((big.width() - w) // 2, (big.height() - h) // 2, w, h)
 
 
+def _shrink(img: QImage, w: int, h: int) -> QImage:
+    """No larger than it takes to cover W x H; never enlarged."""
+    scale = max(w / img.width(), h / img.height())
+    if scale >= 1:
+        return img
+    return img.scaled(math.ceil(img.width() * scale), math.ceil(img.height() * scale), Qt.IgnoreAspectRatio,
+                      Qt.SmoothTransformation)
+
+
 def _save_jpeg(img: QImage, path: str, quality: int, progressive: bool = False) -> None:
+    _save(img, path, b"jpg", lambda w: (w.setQuality(quality), w.setProgressiveScanWrite(progressive)))
+
+
+def _save_png(img: QImage, path: str) -> None:
+    _save(img, path, b"png", lambda w: w.setCompression(12))      # lightly: well under a second for a 4K picture
+
+
+def _save(img: QImage, path: str, fmt: bytes, tune) -> None:
     """Encoded in memory, then written beside PATH and swapped in: the gallery may be reading it, and Windows
     will not rename a file that a Qt writer still holds open."""
     buffer = QBuffer()
     buffer.open(QIODevice.WriteOnly)
-    writer = QImageWriter(buffer, b"jpg")
-    writer.setQuality(quality)
-    writer.setProgressiveScanWrite(progressive)
+    writer = QImageWriter(buffer, fmt)
+    tune(writer)
     if not writer.write(img.convertToFormat(QImage.Format_RGB32)):
         raise WallError(f"could not save {os.path.basename(path)}: {writer.errorString()}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -244,16 +273,48 @@ def _windows_copy(path: str) -> str:
     """A file Windows can show: JPEG, PNG and BMP as they are; anything else (WebP) through a JPEG copy."""
     if path.lower().endswith(WINDOWS_READS):
         return path
+    return _copy_of(path, "jpg", ".jpg", lambda out: _save_jpeg(_read_image(path), out, 95))
+
+
+def _desktop_copy(path: str) -> str:
+    """The file to hand Windows for the desktop. Windows shows a copy of its own: shrunk to the screen and saved as a
+    JPEG at about 85 %, which blurs fine detail and puts bands in skies. A PNG stays a PNG. So with Full quality on,
+    Windows gets a PNG, already made for the largest screen so that it has nothing left to shrink either."""
+    if not settings()["fullQuality"] or path.lower().endswith(".png"):
+        return _windows_copy(path)
+    try:
+        modes = platform_win.screen_modes()
+    except OSError:
+        modes = []
+    w, h = max((m[0] for m in modes), default=3840), max((m[1] for m in modes), default=2160)
+    return _copy_of(path, f"png {w}x{h}", ".png",
+                    lambda out: _save_png(_shrink(_read_image(path, at_least=(w, h)), w, h), out))
+
+
+def _copy_of(path: str, kind: str, ext: str, make) -> str:
+    """The copy of this KIND of PATH in the cache; MAKE(file) makes it when it is not there yet."""
     st = os.stat(path)
-    key = hashlib.sha1(f"{path}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:12]
-    out = os.path.join(CONVERTED, f"{os.path.splitext(os.path.basename(path))[0]}-{key}.jpg")
+    key = hashlib.sha1(f"{path}|{st.st_size}|{int(st.st_mtime)}|{kind}".encode()).hexdigest()[:12]
+    out = os.path.join(CONVERTED, f"{os.path.splitext(os.path.basename(path))[0]}-{key}{ext}")
     if not os.path.exists(out):
-        _save_jpeg(_read_image(path), out, 95)
-        for old in os.listdir(CONVERTED):             # keep just this one and the one before it
-            full = os.path.join(CONVERTED, old)
-            if full != out and time.time() - os.path.getmtime(full) > 60:
-                os.remove(full)
+        make(out)
+        _drop_old_copies(out)
     return out
+
+
+def _drop_old_copies(new: str) -> None:
+    """Copies no screen shows any more go, but not those of the last minute: scrolling back stays instant."""
+    try:
+        keep = {os.path.normcase(os.path.abspath(p)) for p in [new, *platform_win.wallpapers()] if p}
+    except OSError:
+        return                                        # not knowing which are in use, keep them all
+    for name in os.listdir(CONVERTED):
+        full = os.path.join(CONVERTED, name)
+        try:
+            if os.path.normcase(os.path.abspath(full)) not in keep and time.time() - os.path.getmtime(full) > 60:
+                os.remove(full)
+        except OSError:
+            pass
 
 
 # ---- accent colour from the wallpaper -------------------------------------------------------------------------
@@ -439,6 +500,8 @@ def accent_on() -> bool:
 def apply_accent(path: str) -> str:
     """Make the picture's colour the Windows accent. The accent as it was before Summit first touched it is
     kept, so `wall accent off` can put it back exactly."""
+    if not platform_win.can_set_accent():
+        raise WallError("the Microsoft Store version can set the accent colour from Windows 11 24H2 on")
     if not os.path.exists(ACCENT_BACKUP):
         _write_atomic(ACCENT_BACKUP, json.dumps({"auto": platform_win.auto_accent(),
                                                  "state": platform_win.accent_state()}, indent=2))
@@ -463,7 +526,7 @@ def reset_accent() -> str:
             # colour comes from the picture in use, not the one from before Summit
             path = current()
             if path:
-                platform_win.set_wallpaper(_windows_copy(path))
+                platform_win.set_wallpaper(_desktop_copy(path))
         os.remove(ACCENT_BACKUP)
     return platform_win.accent_palette()["light2" if platform_win.apps_dark() else "dark1"]
 
@@ -479,7 +542,7 @@ def after_switch(path: str) -> None:
             set_lock_screen(_windows_copy(path))
         except Exception as e:                        # the desktop switch stands even if this fails
             log.warning("lock screen: %s", e)
-    if s["accent"]:
+    if s["accent"] and platform_win.can_set_accent():
         try:
             apply_accent(path)
         except Exception as e:
@@ -529,7 +592,7 @@ def apply(path: str, background: bool = True, screen: int | None = None) -> Swit
         if not 0 <= screen < len(ids):
             raise WallError(f"there is no screen {screen + 1}; there are {len(ids)}")
         monitor = ids[screen]
-    shown = _windows_copy(path)
+    shown = _desktop_copy(path)
     spotlight = platform_win.spotlight_enabled()      # asked first: setting a picture turns half of it off
     try:
         if monitor is None:

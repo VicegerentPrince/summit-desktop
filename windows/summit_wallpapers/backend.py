@@ -37,7 +37,7 @@ def url_path(path: str) -> str:
 
 
 def _packaged() -> bool:
-    from .package import is_packaged
+    from .sandbox import is_packaged
     return is_packaged()
 
 
@@ -66,6 +66,7 @@ class Backend(QObject):
     notice = Signal(str)                       # one line for the gallery's toast
     animateChanged = Signal()
     themeChanged = Signal()
+    clashChanged = Signal()
     settingsChanged = Signal()
     _finished = Signal(str, int, str, str, str)   # from a worker thread; Qt queues it to the GUI thread
     _spotlight = Signal()
@@ -88,6 +89,7 @@ class Backend(QObject):
         self._font = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in families), "Segoe UI")
         self.last_focus_loss = 0.0
         self._target = -1
+        self._clash = False                    # Windows picks an accent of its own, and Summit may not stop it
         self._auto_busy, self._auto_retry = False, 0.0
         # tools/render.py draws the gallery off-screen for checks and screenshots: no focus taken, ever
         self.quiet = False
@@ -115,6 +117,7 @@ class Backend(QObject):
     dark = Property(bool, lambda s: s._dark, notify=themeChanged)
     fontFamily = Property(str, lambda s: s._font, constant=True)
 
+    @Slot()
     def refresh_theme(self) -> None:
         """Windows' accent and mode, again: after a colour change anywhere, or the app's own accent."""
         dark = platform_win.apps_dark()
@@ -123,6 +126,12 @@ class Backend(QObject):
         if (dark, accent.name()) != (self._dark, self._accent.name()):
             self._dark, self._accent = dark, accent
             self.themeChanged.emit()
+        clash = platform_win.accent_clash()
+        if clash != self._clash:
+            self._clash = clash
+            self.clashChanged.emit()
+            if not clash and self._settings["accent"]:   # just set to Manual in Windows' Settings: Summit's turn
+                self.run(["accent", "now"], "accent")
         self.refresh_motion()
 
     def refresh_motion(self) -> None:
@@ -287,7 +296,9 @@ class Backend(QObject):
     changeFrom = Property(str, _setting("changeFrom"), notify=settingsChanged)
     autoUpdate = Property(bool, lambda s: bool(s._settings["autoUpdate"]), notify=settingsChanged)
     startAtLogin = Property(bool, lambda s: bool(s.host and s.host.starts_at_login()), notify=settingsChanged)
-    fullQuality = Property(bool, lambda s: platform_win.full_quality(), notify=settingsChanged)
+    fullQuality = Property(bool, lambda s: bool(s._settings["fullQuality"]), notify=settingsChanged)
+    canSetAccent = Property(bool, lambda s: platform_win.can_set_accent(), constant=True)
+    accentClash = Property(bool, lambda s: s._clash, notify=clashChanged)
 
     def _save(self, **changes) -> None:
         self._settings = wall.save_settings(**changes)
@@ -370,10 +381,9 @@ class Backend(QObject):
 
     @Slot(bool)
     def setFullQuality(self, on: bool) -> None:
-        platform_win.set_full_quality(on)
-        self.settingsChanged.emit()
+        self._save(fullQuality=bool(on))
         path = wall.current()
-        if path:                               # Windows converts the picture when it is set: set it again
+        if path:                               # it takes effect when a picture is set: set this one again
             self.run(["set", path], "set")
 
     @Slot()

@@ -72,6 +72,60 @@ def test_webp_is_shown_through_a_jpeg_copy_and_reported_as_itself(lib):
     assert wall.same_file(wall.current(), original)
 
 
+# ---- Full quality: Windows recompresses every wallpaper but a PNG ------------------------------------------------
+
+@pytest.mark.parametrize("name, fmt, size, gets", [
+    ("4k.jpg", None, (3840, 2160), (1920, 1080)),       # made for the screen (1920 x 1080 in these tests)
+    ("wide.jpg", None, (3840, 1600), (2592, 1080)),     # still covers it, so there is something to crop
+    ("small.jpg", None, (1600, 900), (1600, 900)),      # never enlarged
+    ("photo.webp", "WEBP", (2400, 1350), (1920, 1080)),
+])
+def test_full_quality_hands_windows_a_png_for_the_screen(lib, name, fmt, size, gets):
+    folder, shown = lib
+    original = picture(folder / name, *size, fmt=fmt)
+    wall.save_settings(fullQuality=True)
+    wall.apply(original, background=False)
+    given = QImageReader(shown[-1])
+    assert (bytes(given.format()), given.size().toTuple()) == (b"png", gets)
+    assert os.path.dirname(shown[-1]) == wall.CONVERTED and wall.same_file(wall.current(), original)
+
+
+def test_full_quality_leaves_the_rest_alone(lib):
+    folder, shown = lib
+    png, jpg = picture(folder / "a.png"), picture(folder / "b.jpg")
+    wall.apply(jpg, background=False)
+    assert shown[-1] == jpg                               # off: the picture itself
+    wall.save_settings(fullQuality=True)
+    wall.apply(png, background=False)
+    assert shown[-1] == png                               # already a PNG
+    assert wall._windows_copy(jpg) == jpg                 # what the lock screen gets
+
+
+def test_a_copy_on_another_screen_is_kept(lib):
+    folder, _ = lib
+    wall.save_settings(fullQuality=True)
+    on_screen = wall._per_screen_for_tests
+    for name, screen in (("a.jpg", 0), ("b.jpg", 1), ("c.jpg", 0)):
+        wall.apply(picture(folder / name), background=False, screen=screen)
+        for f in os.listdir(wall.CONVERTED):              # as if a while had passed
+            os.utime(os.path.join(wall.CONVERTED, f), (1, 1))
+    wall.apply(picture(folder / "d.jpg"), background=False, screen=0)
+    left = {f.split("-")[0] for f in os.listdir(wall.CONVERTED)}
+    assert os.path.exists(on_screen["RIGHT"]) and left == {"b", "c", "d"}      # c was still up when d was made
+
+
+def test_full_quality_moves_out_of_the_registry_once(lib, monkeypatch):
+    was_there = []
+    monkeypatch.setattr(platform_win, "drop_jpeg_quality", lambda: was_there.append(1) or True)
+    wall.migrate()
+    assert was_there == [] and not os.path.exists(wall.SETTINGS)               # a new installation: nothing to move
+    with open(wall.SETTINGS, "w") as f:
+        f.write('{"galleryStyle": 2}')                                         # an earlier version's settings
+    wall.migrate()
+    wall.migrate()
+    assert was_there == [1] and wall.settings()["fullQuality"] is True and wall.settings()["galleryStyle"] == 2
+
+
 # ---- pictures and downloads -------------------------------------------------------------------------------------
 
 def test_thumbnails_cover_640_by_360(lib):

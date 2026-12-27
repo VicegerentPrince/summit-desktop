@@ -31,6 +31,7 @@ def lib(tmp_path, monkeypatch):
             per_screen[mid] = path
     monkeypatch.setattr(platform_win, "get_wallpaper", lambda: shown[-1] if shown else "")
     monkeypatch.setattr(platform_win, "set_wallpaper", set_wallpaper)
+    monkeypatch.setattr(platform_win, "wallpapers", lambda: list(per_screen.values()))
     monkeypatch.setattr(platform_win, "screens", lambda: ["MAIN", "RIGHT"])
     monkeypatch.setattr(wall, "_per_screen_for_tests", per_screen, raising=False)
     monkeypatch.setattr(platform_win, "picture_mode", lambda: False)

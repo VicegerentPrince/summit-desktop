@@ -134,7 +134,7 @@ class App(QObject):
         self.engine.warnings.connect(lambda ws: [log.warning("QML: %s", w.toString()) for w in ws])
         self.engine.load(QUrl.fromLocalFile(str(qml / "Main.qml")))
         if not self.engine.rootObjects():
-            raise RuntimeError("the gallery did not load; see the log in %LOCALAPPDATA%\\Summit\\Logs")
+            raise RuntimeError(f"the gallery did not load; see the log in {os.path.join(wall.LOCAL, 'Logs')}")
         self.root = self.engine.rootObjects()[0]
 
         self._gallery_open = False
@@ -371,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     if send_to_running("settings" if "--settings" in argv else "nothing" if "--background" in argv else "gallery"):
         return 0
     setup_logging()
+    wall.migrate()
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)
     app.setOrganizationName("Summit")

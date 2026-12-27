@@ -18,6 +18,7 @@ ApplicationWindow {
     color: Backend.dark ? "#202020" : "#f3f3f3"
 
     onVisibleChanged: if (visible) Backend.prepareSettingsWindow(settings)
+    onActiveChanged: if (active) Backend.refresh_theme()      // back from Windows' own Settings, perhaps
 
     readonly property color ink: Backend.dark ? "#ffffff" : "#1b1b1b"
     readonly property color subtle: Backend.dark ? Qt.rgba(1, 1, 1, 0.72) : Qt.rgba(0, 0, 0, 0.62)
@@ -329,16 +330,22 @@ ApplicationWindow {
                 Card {
                     glyph: "image"
                     title: "Full quality"
-                    note: "Windows recompresses wallpapers to 85 % JPEG quality, which shows as blur and banding. This keeps them as they are."
+                    note: "Windows saves wallpapers as JPEG at about 85 % quality, which shows as blur and banding. This hands it a PNG made for your screen, which it leaves alone."
                     Switch { checked: Backend.fullQuality; onToggled: Backend.setFullQuality(checked) }
                 }
 
                 // ---- colour
-                Heading { text: "Colour" }
+                Heading { visible: Backend.canSetAccent; text: "Colour" }
                 Card {
+                    id: accentCard
+                    // Windows' own automatic accent is on, and the Store version may not turn it off
+                    readonly property bool clash: Backend.accentClash && Backend.accentFromWallpaper
+                    visible: Backend.canSetAccent
                     glyph: "color"
                     title: "Accent colour from each wallpaper"
-                    note: "Summit picks the photo's own colour and checks that text stays readable on it in dark and light mode. Turning this off brings back the accent you had."
+                    note: clash ? "Windows picks an accent by itself as well, so the colour changes twice with each picture. Set Accent colour to Manual there to stop that."
+                          : "Summit picks the photo's own colour and checks that text stays readable on it in dark and light mode. Turning this off brings back the accent you had."
+                    Button { visible: accentCard.clash; text: "Open Colours"; onClicked: Backend.openWindowsSettings("colors") }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22; radius: 11

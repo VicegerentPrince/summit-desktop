@@ -32,7 +32,8 @@ This is the wallpaper gallery from [Summit](../README.md), a glass desktop for K
   - picked in a perceptual colour space, scored like Android's Material You
   - checked so that text on it meets WCAG AA in dark and in light mode
   - turning it off brings back the accent you had
-- **Full quality:** Windows recompresses wallpapers to 85 % JPEG quality, and one switch keeps them as they are.
+- **Full quality:** Windows saves every wallpaper as a JPEG at about 85 %, which shows as blur and banding. One switch
+  hands it a lossless PNG made for your screen instead, and that it leaves alone.
 - **Light at rest.** In the tray it used no measurable processor time over a minute (under 0.03 % of one core)
   and about 100 MB of memory, measured on a Windows 11 laptop. The gallery lets go of its pictures two minutes
   after it closes. Motion follows Windows' Animation effects setting, or your own choice in Settings.
@@ -100,6 +101,7 @@ launchers uv generates: those are unsigned and get blocked.
 | `summit_wallpapers/backend.py`, `app.py` | what the QML asks for; the tray icon and everything around it |
 | `tests/` | `uv run python -m pytest` |
 | `tools/render.py` | draws the gallery off-screen, for checks and these screenshots |
+| `tools/build_package.py`, `check_package.ps1` | the Microsoft Store package; and a test that installs it on a real Windows 11, uses it and uninstalls it |
 
 The Plasma widget is never changed for Windows. If the gallery starts using something `Summit.Kit` does not
 provide, `assemble.py` stops, and a test fails when the gallery asks for an icon with no Windows glyph.

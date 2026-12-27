@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
+import errno
 import os
 import uuid
 import winreg
+
+from . import sandbox
 
 ole32 = ctypes.windll.ole32
 shell32 = ctypes.windll.shell32
@@ -156,6 +159,12 @@ def screens() -> list[str]:
     return [mid for mid, _rect in found]
 
 
+def wallpapers() -> list[str]:
+    """The picture on each attached screen."""
+    with DesktopWallpaper() as dw:
+        return [dw.get(mid) for mid, _rect in dw.monitors()]
+
+
 def get_wallpaper() -> str:
     """The picture on the main screen ("" for a solid colour)."""
     with DesktopWallpaper() as dw:
@@ -191,11 +200,17 @@ def _read_typed(key: str, name: str, root=HKCU):
 
 
 def _write(key: str, name: str, value, kind=winreg.REG_DWORD, root=HKCU) -> None:
+    if not sandbox.reaches_windows(key):
+        # From the Store package this would only make a private copy: Windows would not change, and Summit would
+        # from then on read its own copy instead of the real setting.
+        raise PermissionError(errno.EACCES, "the Microsoft Store version may not change this Windows setting", key)
     with winreg.CreateKeyEx(root, key, 0, winreg.KEY_SET_VALUE) as k:
         winreg.SetValueEx(k, name, 0, kind, value)
 
 
 def _delete(key: str, name: str, root=HKCU) -> None:
+    if not sandbox.reaches_windows(key):
+        return
     try:
         with winreg.OpenKey(root, key, 0, winreg.KEY_SET_VALUE) as k:
             winreg.DeleteValue(k, name)
@@ -213,8 +228,11 @@ def spotlight_enabled() -> bool:
 
 def picture_mode() -> bool:
     """Settings › Background back on "Picture", so a slideshow or Spotlight does not replace the picture just
-    set. True when Spotlight was on: the gallery says once where to turn it back on."""
+    set. True when Spotlight was on: the gallery says once where to turn it back on. The Store version leaves
+    these values alone."""
     was_spotlight = spotlight_enabled()
+    if not sandbox.reaches_windows(WALLPAPERS_KEY):
+        return was_spotlight
     try:
         if background_type() != BG_PICTURE:
             _write(WALLPAPERS_KEY, "BackgroundType", BG_PICTURE)
@@ -316,13 +334,14 @@ def animations_on() -> bool:
 # Windows keeps an 8-colour palette: Light3, Light2, Light1, the accent, Dark1, Dark2, Dark3, and one spare.
 # Dark mode fills controls with Light2 and puts black text on it; light mode fills them with Dark1, white text.
 
+# Summit writes the three values in ACCENT_KEY and tells Windows; Windows then brings its own copies for title bars
+# and older apps (DWM\AccentColor, ColorizationColor, ColorizationAfterglow) in line by itself.
+
 ACCENT_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"
-DWM_KEY = r"Software\Microsoft\Windows\DWM"
 DESKTOP_KEY = r"Control Panel\Desktop"
 SHADES = ("light3", "light2", "light1", "accent", "dark1", "dark2", "dark3")
 ACCENT_VALUES = ((DESKTOP_KEY, "AutoColorization"), (ACCENT_KEY, "AccentPalette"), (ACCENT_KEY, "AccentColorMenu"),
-                 (ACCENT_KEY, "StartColorMenu"), (DWM_KEY, "AccentColor"), (DWM_KEY, "ColorizationColor"),
-                 (DWM_KEY, "ColorizationAfterglow"))
+                 (ACCENT_KEY, "StartColorMenu"))
 
 
 def _rgb(hex_colour: str) -> tuple[int, int, int]:
@@ -332,6 +351,11 @@ def _rgb(hex_colour: str) -> tuple[int, int, int]:
 def _abgr(hex_colour: str) -> int:
     r, g, b = _rgb(hex_colour)
     return 0xFF000000 | b << 16 | g << 8 | r
+
+
+def can_set_accent() -> bool:
+    """Always from source; in the Store package from Windows 11 24H2 on (see sandbox.py)."""
+    return sandbox.reaches_windows(ACCENT_KEY)
 
 
 def accent_palette() -> dict[str, str]:
@@ -355,6 +379,8 @@ def accent_state() -> dict:
 def restore_accent_state(state: dict) -> None:
     for key, name in ACCENT_VALUES:
         saved = state.get(f"{key}|{name}")
+        if not sandbox.reaches_windows(key):          # never changed, so there is nothing to put back
+            continue
         if saved is None:
             _delete(key, name)
         else:
@@ -373,19 +399,20 @@ def write_accent(shades: dict[str, str]) -> None:
     _write(ACCENT_KEY, "AccentPalette", bytes(palette), winreg.REG_BINARY)
     _write(ACCENT_KEY, "AccentColorMenu", _abgr(shades["accent"]))
     _write(ACCENT_KEY, "StartColorMenu", _abgr(shades["dark1"]))
-    _write(DWM_KEY, "AccentColor", _abgr(shades["accent"]))
-    for name in ("ColorizationColor", "ColorizationAfterglow"):     # ARGB, keeping Windows' own alpha
-        alpha = (_read(DWM_KEY, name, 0xC4000000) or 0) & 0xFF000000
-        r, g, b = _rgb(shades["accent"])
-        _write(DWM_KEY, name, alpha | r << 16 | g << 8 | b)
-    value, kind = _read_typed(DESKTOP_KEY, "AutoColorization")
-    _write(DESKTOP_KEY, "AutoColorization", "0" if kind == winreg.REG_SZ else 0, kind or winreg.REG_DWORD)
+    if sandbox.reaches_windows(DESKTOP_KEY):          # the Store version asks you to do it: see accent_clash
+        value, kind = _read_typed(DESKTOP_KEY, "AutoColorization")
+        _write(DESKTOP_KEY, "AutoColorization", "0" if kind == winreg.REG_SZ else 0, kind or winreg.REG_DWORD)
     broadcast_colours()
 
 
 def auto_accent() -> bool:
     """Is Windows' own "pick an accent from my background" on?"""
     return str(_read(DESKTOP_KEY, "AutoColorization", 0)) == "1"
+
+
+def accent_clash() -> bool:
+    """Windows picks an accent of its own at every new wallpaper, and Summit may not turn that off."""
+    return auto_accent() and not sandbox.reaches_windows(DESKTOP_KEY)
 
 
 HWND_BROADCAST = 0xFFFF
@@ -407,17 +434,14 @@ def broadcast_colours() -> None:
     broadcast("ImmersiveColorSet")
 
 
-# ---- wallpaper quality (Windows recompresses JPEG wallpapers to 85 % unless told otherwise) ----------------------
-
-def full_quality() -> bool:
-    return str(_read(DESKTOP_KEY, "JPEGImportQuality", 0)) == "100"
-
-
-def set_full_quality(on: bool) -> None:
-    if on:
-        _write(DESKTOP_KEY, "JPEGImportQuality", 100)
-    else:
-        _delete(DESKTOP_KEY, "JPEGImportQuality")
+def drop_jpeg_quality() -> bool:
+    """Full quality used to set JPEGImportQuality to 100. Windows 11 ignores that value (it still saved wallpapers at
+    about 85 %), so Summit now hands it a PNG instead (wall._desktop_copy). Take the old value away again; True when
+    it was there."""
+    if not sandbox.reaches_windows(DESKTOP_KEY) or str(_read(DESKTOP_KEY, "JPEGImportQuality", 0)) != "100":
+        return False
+    _delete(DESKTOP_KEY, "JPEGImportQuality")
+    return True
 
 
 # ---- start with Windows -----------------------------------------------------------------------------------------
