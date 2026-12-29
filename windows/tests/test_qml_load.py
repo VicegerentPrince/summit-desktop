@@ -1,12 +1,15 @@
 """The gallery as Windows runs it: staged from the Plasma widget, every look on both tabs and the Settings window
 load without a single QML warning. Fails at once when a change to the Plasma gallery needs something the
 Windows shims (Summit.Kit) do not provide yet."""
+import ctypes
 import re
+import time
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMetaObject, QObject, QUrl, Slot, qInstallMessageHandler
-from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, qmlRegisterSingletonInstance
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
@@ -89,6 +92,42 @@ def test_settings_window_loads(gallery):
     _create(engine, qml / "Settings.qml")
     app.processEvents()
     assert messages == []
+
+
+def test_a_picture_still_being_copied_shows_once_it_is_there(gallery, tmp_path):
+    """Nobody may read a file while Windows copies it: the tile asks again instead of staying empty."""
+    app, engine, qml, backend, messages = gallery
+    file = tmp_path / "Nature #12.png"
+    image = QImage(64, 36, QImage.Format_RGB32)
+    image.fill(QColor("teal"))
+    assert image.save(str(file))
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    copying = kernel32.CreateFileW(str(file), 0x40000000, 0, None, 3, 0, None)     # for writing, shared with nobody
+    tile = _create(engine, qml / "Summit" / "Kit" / "ShadowedImage.qml",
+                   {"asynchronous": True, "source": QUrl.fromLocalFile(str(file))})
+
+    def comes_to(status, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            app.processEvents()
+            if QQmlExpression(engine.rootContext(), tile, "status").evaluate()[0] == status:
+                return True
+            time.sleep(0.01)
+        return False
+    ready, error = 1, 3                       # Image.Ready, Image.Error
+    assert comes_to(error, 5)
+    kernel32.CloseHandle(ctypes.c_void_p(copying))
+    assert comes_to(ready, 5)
+    messages.clear()                          # Qt said that it could not open it
+
+
+def test_paths_and_addresses_are_made_for_windows(gallery):
+    """assemble.py's FOR_WINDOWS caught them all: no path becomes an address unencoded, and no text says ~."""
+    _, _, qml, _, _ = gallery
+    left = [f"{p.name}: {found}" for p in [*(qml / "gallery").glob("*.qml"), *(qml / "views").glob("*.qml")]
+            for found in re.findall(r'"file://" \+.*|\.thumbs \+ \w+ \+.*|~/\S+', p.read_text(encoding="utf-8"))]
+    assert left == []
 
 
 def test_no_kde_import_is_left(gallery):

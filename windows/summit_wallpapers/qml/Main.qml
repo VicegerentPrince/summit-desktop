@@ -23,7 +23,7 @@ Item {
 
     // "/C:/Users/…/Pictures/Wallpapers": the gallery prefixes paths with "file://", so they take this form
     readonly property string libraryPath: Backend.libraryPath
-    readonly property url library: "file://" + libraryPath
+    readonly property url library: Backend.libraryUrl
     readonly property string thumbs: Backend.thumbsUrl
 
     property string current: ""
@@ -99,6 +99,8 @@ Item {
 
     // the gallery hands over its own file paths (C:/…); kept in the /C:/… form throughout
     function urlPath(path) { return /^[A-Za-z]:/.test(path) ? "/" + path : path }
+    // and as an address: a # or a % in a name stays part of the name ("Nature #12.jpg")
+    function fileUrl(path) { return "file://" + encodeURI(path).replace(/#/g, "%23") }
 
     // the wallpaper really changed: remember the last one, so the change can be taken back
     function changed(path) {
@@ -132,13 +134,15 @@ Item {
         run(["set", back], "set")
     }
 
+    property bool loaded: false
     Component.onCompleted: {
+        loaded = true
         popup = popupComponent.createObject(null, { app: root })
         run("current", "current")
         run("size", "size")
     }
     onOpenChanged: {
-        Backend.noteGalleryOpen(open)
+        Backend.noteGalleryOpen(open, filesModel.count)
         if (open) {
             run("current", "current")
             run("thumbs", "thumbs")
@@ -149,9 +153,12 @@ Item {
         }
     }
 
+    // A folder model whose folder is missing as it loads shows the one the app was started in instead: from the Start
+    // menu that is System32, whose icons filled the library on every new PC. So it starts on a folder that is always
+    // there and holds no pictures, and the backend names the library only while there is one.
     FolderListModel {
         id: filesModel
-        folder: root.library
+        folder: root.loaded ? Backend.libraryModel : Backend.ownFolder
         nameFilters: Backend.nameFilters
         showDirs: false
         caseSensitive: false
@@ -161,7 +168,7 @@ Item {
     // itself (decoded at thumbnail size) until then
     FolderListModel {
         id: thumbFiles
-        folder: root.thumbs
+        folder: root.loaded ? Backend.thumbsModel : Backend.ownFolder
         nameFilters: ["*.jpg"]
         showDirs: false
         onCountChanged: root.thumbSetRevision++

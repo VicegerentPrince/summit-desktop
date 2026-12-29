@@ -6,14 +6,17 @@ does all of that for it:
     and answers with done(tag, code, output, error), the same tags the Plasma widget's main.qml uses;
   - the lock screen and accent follow 1.5 s after the last of several quick switches, not after each one;
   - Windows' accent colour, dark mode and "Animation effects" setting, live;
-  - where the gallery goes: beside the tray icon, above the taskbar, on whichever screen and edge it is;
+  - where the gallery goes: beside the tray icon or the button, above the taskbar, on whichever screen and edge it is;
+  - the button on the taskbar: the offer, Windows' question and its answer;
   - the settings the Settings window shows, and "Change automatically".
 """
 from __future__ import annotations
 
 import datetime
 import logging
+import math
 import os
+import stat
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import Property, QObject, QPoint, QRect, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFontDatabase, QGuiApplication
 
-from . import icons, platform_win, wall
+from . import icons, platform_win, taskbar, wall
 from .version import HOMEPAGE, VERSION
 
 log = logging.getLogger("summit.backend")
@@ -34,6 +37,82 @@ def url_path(path: str) -> str:
         return ""
     p = str(path).replace("\\", "/")
     return "/" + p if len(p) > 1 and p[1] == ":" else p
+
+
+def _folder_url(path: str) -> str:
+    return QUrl.fromLocalFile(path).toString(QUrl.FullyEncoded)
+
+
+def _model_url(path: str) -> str:
+    """A folder as Qt's folder model wants it: it decodes the address twice, and a # in a name would end it."""
+    return _folder_url(path.replace("%", "%25").replace("#", "%23"))
+
+
+def _folder_id(path: str) -> str:
+    """"" while there is no such folder; something else again when it is deleted and made anew."""
+    try:
+        s = os.stat(path)
+    except OSError:
+        return ""
+    return f"{s.st_dev}:{s.st_ino}" if stat.S_ISDIR(s.st_mode) else ""
+
+
+def _on_screen(x: int, y: int) -> tuple:
+    """The screen a point in real pixels is on, and that point in Qt's own coordinates: those start where the screen's
+    real ones do, and are scaled from there."""
+    for screen in QGuiApplication.screens():
+        g, scale = screen.geometry(), screen.devicePixelRatio()
+        if g.x() <= x < g.x() + g.width() * scale and g.y() <= y < g.y() + g.height() * scale:
+            return screen, QPoint(g.x() + round((x - g.x()) / scale), g.y() + round((y - g.y()) / scale))
+    return QGuiApplication.primaryScreen(), None
+
+
+def gallery_place(screen: QRect, work: QRect, icon: QPoint | None, bar_edge: str, hidden_bar: int = 0) -> dict:
+    """The gallery's window and its slab of glass, beside the tray icon (None: hidden in the overflow menu) and clear of
+    the taskbar, with room around the slab for its shadow but never over the taskbar.
+
+    WORK is the part of SCREEN Windows leaves to apps. A taskbar that hides itself takes none of it, and comes up over
+    whatever is there: HIDDEN_BAR is how thick it is, and the gallery keeps clear of it all the same, as Start does."""
+    g, w = QRect(screen), QRect(work)
+    if hidden_bar:
+        edge = bar_edge
+        if edge == "bottom":
+            w.setBottom(min(w.bottom(), g.bottom() - hidden_bar))
+        elif edge == "top":
+            w.setTop(max(w.top(), g.top() + hidden_bar))
+        elif edge == "left":
+            w.setLeft(max(w.left(), g.left() + hidden_bar))
+        else:
+            w.setRight(min(w.right(), g.right() - hidden_bar))
+    elif w.bottom() < g.bottom():
+        edge = "bottom"
+    elif w.top() > g.top():
+        edge = "top"
+    elif w.left() > g.left():
+        edge = "left"
+    elif w.right() < g.right():
+        edge = "right"
+    else:                                     # no taskbar on this screen
+        edge = bar_edge
+    wx, wy, ww, wh = w.x(), w.y(), w.width(), w.height()
+    if icon is None:                          # where the notification area is
+        icon = QPoint(wx + ww - 32, wy + wh + 24)
+    gap, margin = 12, 44                      # Windows 11 keeps its own flyouts 12 px from the taskbar
+
+    def clamp(v, lo, hi):
+        return max(lo, min(hi, v))
+    sw, sh = clamp(964, 160, ww - 2 * gap), clamp(664, 160, wh - 2 * gap)
+    if edge in ("bottom", "top"):
+        sx = clamp(icon.x() - sw // 2, wx + gap, wx + ww - gap - sw)
+        sy = wy + wh - gap - sh if edge == "bottom" else wy + gap
+    else:
+        sy = clamp(icon.y() - sh // 2, wy + gap, wy + wh - gap - sh)
+        sx = wx + gap if edge == "left" else wx + ww - gap - sw
+    x0, y0 = max(wx, sx - margin), max(wy, sy - margin)
+    x1, y1 = min(wx + ww, sx + sw + margin), min(wy + wh, sy + sh + margin)
+    return {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0, "slabX": sx - x0, "slabY": sy - y0,
+            "slabW": sw, "slabH": sh, "iconX": icon.x() - x0, "iconY": icon.y() - y0, "screenX": g.x() - x0,
+            "screenY": g.y() - y0, "screenW": g.width(), "screenH": g.height(), "edge": edge}
 
 
 def _packaged() -> bool:
@@ -67,8 +146,11 @@ class Backend(QObject):
     animateChanged = Signal()
     themeChanged = Signal()
     clashChanged = Signal()
+    foldersChanged = Signal()
     settingsChanged = Signal()
     _finished = Signal(str, int, str, str, str)   # from a worker thread; Qt queues it to the GUI thread
+    _looked = Signal(str, str)
+    _taskbar_seen = Signal(bool, bool)
     _spotlight = Signal()
     _found = Signal(str)
 
@@ -79,6 +161,8 @@ class Backend(QObject):
         self._pool = ThreadPoolExecutor(3, "wall")
         self._switcher = ThreadPoolExecutor(1, "switch")
         self._finished.connect(self._on_finished)
+        self._looked.connect(self._on_looked)
+        self._taskbar_seen.connect(self._on_taskbar_seen)
         self._found.connect(self.wallpaperChanged)
         self._spotlight.connect(lambda: self.notice.emit(
             "Windows Spotlight is off now: Settings › Personalization › Background turns it back on"))
@@ -87,9 +171,13 @@ class Backend(QObject):
         self._accent, self._accent_text, self._dark, self._animate = QColor("#4cc2ff"), QColor("#000000"), True, True
         families = set(QFontDatabase.families())
         self._font = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in families), "Segoe UI")
-        self.last_focus_loss = 0.0
+        self.last_focus_loss, self.focus_lost_at = 0.0, (0, 0)
         self._target = -1
         self._clash = False                    # Windows picks an accent of its own, and Summit may not stop it
+        self._folders = (_folder_id(wall.LIB), _folder_id(wall.THUMBS))
+        self._may_pin = self._pinned = False   # until Windows has been asked (look_at_taskbar)
+        self._question, self._asked_at, self._in_doubt_until = None, 0.0, 0.0
+        self._listen = QTimer(self, interval=200, timeout=self._hear)
         self._auto_busy, self._auto_retry = False, 0.0
         # tools/render.py draws the gallery off-screen for checks and screenshots: no focus taken, ever
         self.quiet = False
@@ -101,10 +189,12 @@ class Backend(QObject):
         """Called once the app is up: a "change at sign-in" schedule changes now, the others start counting."""
         self._schedule.start()
         self.watch_screens()
+        self.look_at_taskbar()
         QTimer.singleShot(4000, lambda: self._maybe_change(at_start=True))
 
     def shutdown(self) -> None:
         self._schedule.stop()
+        self._listen.stop()
         self._pool.shutdown(wait=False, cancel_futures=True)
         self._switcher.shutdown(wait=False, cancel_futures=True)
 
@@ -144,6 +234,28 @@ class Backend(QObject):
     # ---- for the gallery ---------------------------------------------------------------------------------------
 
     libraryPath = Property(str, lambda s: url_path(wall.LIB), constant=True)
+    libraryUrl = Property(str, lambda s: _folder_url(wall.LIB), constant=True)
+    # for Qt's folder models: a folder of Summit's that holds no pictures, and the two they show once they are there
+    ownFolder = Property(str, lambda s: _folder_url(wall.LOCAL), constant=True)
+    libraryModel = Property(str, lambda s: _model_url(wall.LIB) if s._folders[0] else s.ownFolder,
+                            notify=foldersChanged)
+    thumbsModel = Property(str, lambda s: _model_url(wall.THUMBS) if s._folders[1] else s.ownFolder,
+                           notify=foldersChanged)
+
+    def _look(self) -> None:
+        """Are the folders there? After every command (each opening of the gallery runs two), and on their thread:
+        Pictures can be on a network drive that takes its time to answer."""
+        self._looked.emit(_folder_id(wall.LIB), _folder_id(wall.THUMBS))
+
+    @Slot(str, str)
+    def _on_looked(self, library: str, thumbs: str) -> None:
+        """Qt's folder model does not notice a folder made after it looked, nor one deleted and made again."""
+        if (library, thumbs) != self._folders:
+            self._folders = ("", "")           # let go of them first: a folder made again has the same name
+            self.foldersChanged.emit()
+            self._folders = (library, thumbs)
+            self.foldersChanged.emit()
+
     libraryFolder = Property(str, lambda s: wall.LIB, constant=True)
     thumbsUrl = Property(str, lambda s: QUrl.fromLocalFile(wall.THUMBS + os.sep).toString(), constant=True)
     nameFilters = Property("QVariantList", lambda s: ["*" + e for e in wall.EXTS], constant=True)
@@ -175,6 +287,7 @@ class Backend(QObject):
             self._spotlight.emit()
         out = "\n".join(url_path(_library_case(str(x))) if isinstance(x, wall.Switched) or (tag == "current" and x)
                         else str(x) for x in lines)
+        self._look()
         self._finished.emit(tag, code, out, "; ".join(errors), str(switched) if switched and switched.main else "")
 
     @Slot(str, int, str, str, str)
@@ -210,43 +323,23 @@ class Backend(QObject):
 
     @Slot(result="QVariantMap")
     def popupGeometry(self) -> dict:
-        """The gallery's window and its slab of glass, in screen coordinates, beside the tray icon and above the
-        taskbar (whichever edge that is), with room around the slab for its shadow but never over the taskbar."""
-        tray = self.host.tray_rect() if self.host else QRect()
-        icon = tray.center() if tray.isValid() and not tray.isEmpty() else None
-        screen = (QGuiApplication.screenAt(icon) if icon is not None else None) or QGuiApplication.primaryScreen()
-        g, w = screen.geometry(), screen.availableGeometry()
-        gx, gy, gw, gh = g.x(), g.y(), g.width(), g.height()
-        wx, wy, ww, wh = w.x(), w.y(), w.width(), w.height()
-        if icon is None:                      # hidden in the overflow menu: where the notification area is
-            icon = QPoint(wx + ww - 32, wy + wh + 24)
-        if wy + wh < gy + gh:
-            edge = "bottom"
-        elif wy > gy:
-            edge = "top"
-        elif wx > gx:
-            edge = "left"
-        elif wx + ww < gx + gw:
-            edge = "right"
-        else:                                 # an auto-hiding taskbar takes no room: ask Windows where it is
-            edge = ("left", "top", "right", "bottom")[platform_win.taskbar_edge()]
-        gap, margin = 12, 44                  # Windows 11 keeps its own flyouts 12 px from the taskbar
-
-        def clamp(v, lo, hi):
-            return max(lo, min(hi, v))
-        sw, sh = clamp(964, 160, ww - 2 * gap), clamp(664, 160, wh - 2 * gap)
-        if edge in ("bottom", "top"):
-            sx = clamp(icon.x() - sw // 2, wx + gap, wx + ww - gap - sw)
-            sy = wy + wh - gap - sh if edge == "bottom" else wy + gap
+        """Where the gallery opens now, in screen coordinates (see gallery_place)."""
+        edge, thickness, hides = platform_win.taskbar()
+        screen = QGuiApplication.primaryScreen()
+        clicked = self.host.clicked_button() if self.host else None
+        if clicked:                           # the button on the taskbar
+            screen, icon = _on_screen(*clicked)
         else:
-            sy = clamp(icon.y() - sh // 2, wy + gap, wy + wh - gap - sh)
-            sx = wx + gap if edge == "left" else wx + ww - gap - sw
-        x0, y0 = max(wx, sx - margin), max(wy, sy - margin)
-        x1, y1 = min(wx + ww, sx + sw + margin), min(wy + wh, sy + sh + margin)
-        return {"x": x0 + self.render_offset.x(), "y": y0 + self.render_offset.y(), "width": x1 - x0,
-                "height": y1 - y0, "slabX": sx - x0, "slabY": sy - y0,
-                "slabW": sw, "slabH": sh, "iconX": icon.x() - x0, "iconY": icon.y() - y0, "screenX": gx - x0,
-                "screenY": gy - y0, "screenW": gw, "screenH": gh, "edge": edge}
+            tray = self.host.tray_rect() if self.host else QRect()
+            icon = tray.center() if tray.isValid() and not tray.isEmpty() else None
+            if icon is not None and not hides:    # a hidden taskbar takes the icon along, off the main screen's edge
+                screen = QGuiApplication.screenAt(icon) or screen
+        hidden_bar = math.ceil(thickness / screen.devicePixelRatio()) if hides else 0
+        geo = gallery_place(screen.geometry(), screen.availableGeometry(), icon,
+                            ("left", "top", "right", "bottom")[edge], hidden_bar)
+        geo["x"] += self.render_offset.x()
+        geo["y"] += self.render_offset.y()
+        return geo
 
     @Slot(QObject)
     def prepareWindow(self, window) -> None:
@@ -267,21 +360,110 @@ class Backend(QObject):
 
     galleryOpenChanged = Signal(bool)
 
-    @Slot(bool)
-    def noteGalleryOpen(self, open_: bool) -> None:
+    @Slot(bool, int)
+    def noteGalleryOpen(self, open_: bool, pictures: int) -> None:
         """The tray icon fills while the gallery is open."""
-        log.info("gallery %s", "opens" if open_ else "closes")
+        if open_:
+            log.info("gallery opens (%d pictures in the library)", pictures)
+        else:
+            log.info("gallery closes")
         self.galleryOpenChanged.emit(open_)
 
     @Slot(str)
     def trace(self, text: str) -> None:
         log.info("%s", text)
 
+    @Slot(result=bool)
+    def isDoubleClick(self) -> bool:
+        """Is the gallery losing the focus to the second half of the double click that opened it?"""
+        return bool(self.host and self.host.second_click())
+
     @Slot()
     def noteFocusLost(self) -> None:
-        """The gallery closed because something else took the focus: a click on the tray icon just now did
-        that, and must not open it again."""
-        self.last_focus_loss = time.monotonic()
+        """The gallery closed because something else took the focus: a click on the tray icon or on the button just now
+        did that, and must not open it again."""
+        self.last_focus_loss, self.focus_lost_at = time.monotonic(), platform_win.pointer()
+
+    # ---- a button on the taskbar (see taskbar.py) --------------------------------------------------------------
+
+    taskbarChanged = Signal()
+    pinAnswered = Signal(bool)
+    canPin = Property(bool, lambda s: s._may_pin, notify=taskbarChanged)
+    pinned = Property(bool, lambda s: s._pinned, notify=taskbarChanged)
+    askingToPin = Property(bool, lambda s: s._question is not None, notify=taskbarChanged)
+    offerPin = Property(bool, lambda s: s._may_pin and not s._pinned and bool(s._settings["offerPin"]),
+                        notify=taskbarChanged)
+
+    @Slot()
+    def look_at_taskbar(self) -> None:
+        """Is the button there, and may Summit ask for it? You can put it there and take it away without Summit."""
+        if _packaged():
+            self._pool.submit(lambda: self._taskbar_seen.emit(taskbar.may_ask(), taskbar.pinned()))
+
+    @Slot(bool, bool)
+    def _on_taskbar_seen(self, may_ask: bool, pinned: bool) -> None:
+        if pinned and not self._pinned and time.monotonic() < self._in_doubt_until:
+            self._answered(True)
+        elif (may_ask, pinned) != (self._may_pin, self._pinned):
+            self._may_pin, self._pinned = may_ask, pinned
+            self.taskbarChanged.emit()
+
+    @Slot()
+    def pin(self) -> None:
+        """Have Windows ask the user. The answer comes in its own time: 0.2 s after it is given, _hear has it."""
+        if self._question is not None:
+            return
+        try:
+            self._question, self._asked_at = taskbar.Question(), time.monotonic()
+        except OSError as e:
+            log.info("Windows does not ask about the taskbar: %s", e)
+            self._answered(False, asked=False)
+            return
+        log.info("Windows asks about the taskbar")
+        self.taskbarChanged.emit()
+        self._listen.start(200)
+
+    def _hear(self) -> None:
+        now = time.monotonic()
+        if self._question is None:             # half a minute of doubt after a no, see below
+            if now < self._in_doubt_until:
+                self.look_at_taskbar()
+            else:
+                self._listen.stop()
+            return
+        answer, waited = self._question.answer(), now - self._asked_at
+        if answer is None and waited < 600:    # the question stays on the screen until it is answered or put away
+            self._listen.setInterval(200 if waited < 30 else 2000)
+            return
+        self._question.close()
+        self._question = None
+        if answer:
+            self._answered(True)
+            return
+        # When an earlier question of Summit's is still on the screen, Windows says no to the second one at once, and a
+        # Yes to either puts the button there. What counts is the taskbar, so that is looked at for a while.
+        self._in_doubt_until = now + 30
+        self._listen.setInterval(1000)
+        # a no within half a second is not the user's: Windows did not even ask (notifications are off, say)
+        self._answered(False, asked=waited > 0.5)
+
+    def _answered(self, yes: bool, asked: bool = True) -> None:
+        log.info("the taskbar: %s", "yes" if yes else "no" if asked else "Windows did not ask")
+        self._pinned = self._pinned or yes
+        self._save(offerPin=False)             # answered: from now on it is in Settings only
+        self.taskbarChanged.emit()
+        if yes:
+            self._listen.stop()
+            self._in_doubt_until = 0.0
+            self.notice.emit("There it is. Scroll on it to change the wallpaper")
+        elif not asked:
+            self.notice.emit("To pin it yourself, right-click Summit in Start")
+        self.pinAnswered.emit(yes)
+
+    @Slot()
+    def dropPinOffer(self) -> None:
+        self._save(offerPin=False)
+        self.taskbarChanged.emit()
 
     # ---- settings ----------------------------------------------------------------------------------------------
 

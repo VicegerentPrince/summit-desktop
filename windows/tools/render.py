@@ -49,6 +49,7 @@ def main() -> int:
     ap.add_argument("--wait", type=float, default=6)
     ap.add_argument("--settings", action="store_true", help="also the Settings window (settings.png)")
     ap.add_argument("--store", action="store_true", help="as a new installation from the Microsoft Store shows it")
+    ap.add_argument("--offer", action="store_true", help="with the offer of a button on the taskbar")
     ap.add_argument("--desk", type=Path, help="the desktop picture behind the glass (for screenshots with a "
                                               "freely licensed wallpaper)")
     args = ap.parse_args()
@@ -72,6 +73,7 @@ def main() -> int:
     backend = Backend()
     backend.quiet = True
     backend.render_offset = QPoint(-20000, -20000)
+    backend._on_taskbar_seen(args.offer, False)
     qmlRegisterSingletonInstance(Backend, "Summit.Native", 1, 0, "Backend", backend)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(qml))

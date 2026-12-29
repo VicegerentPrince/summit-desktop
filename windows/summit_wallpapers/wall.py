@@ -79,6 +79,7 @@ DEFAULTS = {"galleryStyle": 1, "accent": False, "lockScreen": True, "autoUpdate"
             "eachScreen": False,          # Change automatically: a different picture on each screen
             "fullQuality": False,         # hand Windows a PNG, which it does not recompress
             "firstRun": True,
+            "offerPin": True,             # the gallery offers a button on the taskbar, until that is answered
             "changeEvery": "never",       # never | hour | day | login
             "changeFrom": "library",      # library | discover (a new top-rated photo each time)
             "lastChange": ""}             # ISO time of the last switch, so a schedule survives sleep and restarts
@@ -147,6 +148,16 @@ def os_path(p: str) -> str:
 
 def same_file(a: str, b: str) -> bool:
     return bool(a) and bool(b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def prepare_folders() -> None:
+    """Make the library and the thumbnails' folder, before the gallery loads. On a new PC neither is there, and Qt's
+    folder model then shows the folder the app was started in: System32, whose icons filled the library."""
+    for folder in (LOCAL, THUMBS, LIB):
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError as e:                          # Windows' ransomware protection can keep apps out of Pictures
+            log.warning("could not make %s: %s", folder, e)
 
 
 def library() -> list[str]:

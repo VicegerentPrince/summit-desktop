@@ -7,6 +7,7 @@ menu, Settings window, notifications, the .exe) is the Summit logo from store/im
 from __future__ import annotations
 
 import os
+import re
 import struct
 from pathlib import Path
 
@@ -56,6 +57,15 @@ def tray_icon(dark_taskbar: bool, open_: bool = False) -> QIcon:
     for size in TRAY_SIZES:
         icon.addPixmap(_render(mountain_svg(colour, open_), size))
     return icon
+
+
+def menu_icon(glyph: str, size: int = 32) -> QPixmap:
+    """One of the gallery's glyphs, for the menu of the button on the taskbar: in the logo's teal, dark enough for a
+    light menu and light enough for a dark one (3:1 on both)."""
+    glyphs = (HERE / "qml" / "Summit" / "Kit" / "glyphs.js").read_text(encoding="utf-8")
+    path = re.search(rf'"{glyph}": "(M[^"]+)"', glyphs).group(1)
+    return _render('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">'
+                   f'<path fill="#12998a" d="{path}"/></svg>', size)
 
 
 def logo_path() -> Path | None:

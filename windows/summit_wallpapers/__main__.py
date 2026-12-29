@@ -1,5 +1,5 @@
 import sys
 
-from .app import main
+from .start import main
 
 sys.exit(main())

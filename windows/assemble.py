@@ -6,9 +6,10 @@
 
 The gallery and its three looks are not copied into this folder: they are taken from the Plasma widget
 (widgets-panel/wallpapers/contents/ui/{gallery,views}) every time, so a change made there reaches Windows at
-the next build. Only their imports change, in the staged copy: org.kde.kirigami, org.kde.plasma.components and
+the next build. In the staged copy their imports change: org.kde.kirigami, org.kde.plasma.components and
 org.kde.plasma.extras become Summit.Kit, which provides the few types they use. Any other KDE import stops the
-build, because it would mean the gallery started using something Windows does not have yet.
+build, because it would mean the gallery started using something Windows does not have yet. FOR_WINDOWS lists the
+few expressions that change with them.
 
 Plasma's own gallery/Popup.qml stays behind; summit_wallpapers/qml/Popup.qml is its Windows counterpart.
 Compiled shaders (.qsb) are committed next to their source, as the Plasma widget does; they hold the HLSL
@@ -33,6 +34,13 @@ SKIP = {Path("gallery/Popup.qml")}
 KDE_IMPORT = re.compile(r"^import org\.kde\.(?:kirigami|plasma\.components|plasma\.extras)\b[^\n]*?\bas (\w+)[ \t]*$",
                         re.MULTILINE)
 ANY_KDE_IMPORT = re.compile(r"^import org\.kde\.", re.MULTILINE)
+FOR_WINDOWS = [
+    # addresses made from paths: encoded, so that a # or a % in a picture's name stays part of it
+    (re.compile(r'"file://" \+ ((?:\w+\.)*)current\b'), r"\1fileUrl(\1current)"),
+    (re.compile(r'\.thumbs \+ (\w+) \+ "\.jpg"'), r'.thumbs + encodeURIComponent(\1) + ".jpg"'),
+    # where the library is, in Windows' words
+    (re.compile(r"~/Pictures/Wallpapers"), "Pictures › Wallpapers"),
+]
 
 
 def qsb_tool() -> Path:
@@ -46,6 +54,8 @@ def qsb_tool() -> Path:
 
 def rewrite(path: Path, text: str) -> str:
     text = KDE_IMPORT.sub(lambda m: f"import Summit.Kit as {m.group(1)}", text)
+    for linux, windows in FOR_WINDOWS:
+        text = linux.sub(windows, text)
     if ANY_KDE_IMPORT.search(text):
         line = ANY_KDE_IMPORT.search(text).group(0)
         raise SystemExit(f"assemble: {path} imports a KDE module Summit.Kit does not provide ({line}...)")

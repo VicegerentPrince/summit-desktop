@@ -26,7 +26,7 @@ Window {
     property var geo: ({ x: 0, y: 0, width: 1052, height: 752, slabX: 44, slabY: 44, slabW: 964, slabH: 664,
                          iconX: 526, iconY: 752, screenX: 0, screenY: 0, screenW: 1920, screenH: 1080 })
 
-    onActiveChanged: if (!active && app.open) { Backend.noteFocusLost(); app.open = false }
+    onActiveChanged: if (!active && app.open && !Backend.isDoubleClick()) { Backend.noteFocusLost(); app.open = false }
 
     function place() {
         geo = Backend.popupGeometry()
@@ -152,8 +152,8 @@ Window {
             readonly property string want: dlg.app.current
             onWantChanged: {
                 if (want === "") return
-                if (back.source == "") back.source = "file://" + want
-                else front.source = "file://" + want
+                if (back.source == "") back.source = dlg.app.fileUrl(want)
+                else front.source = dlg.app.fileUrl(want)
             }
         }
         Scene {
@@ -251,6 +251,11 @@ Window {
                 scene: content.item && content.item.toastScene ? content.item.toastScene : deskScene
                 bottomGap: content.item ? content.item.toastGap : 16
                 x: 0
+            }
+            PinOffer {
+                app: dlg.app
+                scene: content.item && content.item.toastScene ? content.item.toastScene : deskScene
+                bottomGap: content.item ? content.item.toastGap : 16
             }
         }
     }

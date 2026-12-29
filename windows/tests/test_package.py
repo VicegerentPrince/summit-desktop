@@ -153,6 +153,16 @@ def test_the_package_knows_its_own_files(monkeypatch):
     assert sandbox.local_data(r"C:\Users\me\AppData\Local") == r"C:\Users\me\AppData\Local"
 
 
+def test_the_menu_of_the_button_has_its_pictures(tmp_path):
+    from PySide6.QtGui import QImage
+    from summit_wallpapers import taskbar
+    build_package.logos(tmp_path)
+    for word, _text, _glyph in taskbar.MENU:
+        picture = QImage(str(tmp_path / f"Menu-{word}.png"))
+        assert picture.width() == 32 and any(picture.pixelColor(x, y).alpha() > 200 for x in range(32) for y in range(32))
+        assert f'"{word}"' in build_package.SITECUSTOMIZE         # and the package starts with that word
+
+
 def test_every_store_package_is_newer_than_the_one_before():
     versions = [build_package.package_version(*v) for v in (("1.3.3", 0), ("1.3.3", 1), ("1.3.3", 2), ("1.3.4", 0), ("1.4.0", 0))]
     numbers = [tuple(int(n) for n in v.split(".")) for v in versions]
@@ -165,7 +175,9 @@ ALIAS = r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\wall.exe"
 
 
 @pytest.mark.parametrize("executable, command, runs", [
-    (RUNTIME + r"\pythonw.exe", [RUNTIME + r"\pythonw.exe"], ("app", ["Summit Wallpapers"])),
+    (RUNTIME + r"\pythonw.exe", [RUNTIME + r"\pythonw.exe"], ("start", ["Summit Wallpapers"])),
+    (RUNTIME + r"\pythonw.exe", [RUNTIME + r"\pythonw.exe", "settings"], ("start", ["Summit Wallpapers", "--settings"])),
+    (RUNTIME + r"\pythonw.exe", [RUNTIME + r"\pythonw.exe", "some.py"], None),
     (ALIAS, ["wall"], ("wall", [])),
     (ALIAS, ["wall", "next"], ("wall", ["next"])),
     (ALIAS, ["wall", "help"], ("wall", ["help"])),
@@ -175,7 +187,7 @@ ALIAS = r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\wall.exe"
 ])
 def test_windows_starts_the_right_thing(monkeypatch, tmp_path, executable, command, runs):
     ran = []
-    for name in ("app", "wall"):
+    for name in ("start", "wall"):
         main = lambda argv, name=name: ran.append((name, argv)) or 0            # noqa: E731
         monkeypatch.setitem(sys.modules, f"summit_wallpapers.{name}", types.SimpleNamespace(main=main))
     monkeypatch.setattr(sys, "executable", executable)

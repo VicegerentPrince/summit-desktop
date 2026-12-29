@@ -80,6 +80,16 @@ def factory(class_name: str, iid: str) -> Object:
     return Object(out)
 
 
+def state(operation: Object) -> int:
+    """How far an asynchronous operation is: STARTED, COMPLETED, CANCELED or ERROR."""
+    info, now = operation.query(IID_ASYNC_INFO), ctypes.c_int()
+    try:
+        info.call(7, (ctypes.POINTER(ctypes.c_int),), ctypes.byref(now))
+        return now.value
+    finally:
+        info.release()
+
+
 def wait(operation: Object, timeout: float) -> None:
     """Until an IAsyncOperation / IAsyncAction finishes; raises if it failed or took too long."""
     info = operation.query(IID_ASYNC_INFO)

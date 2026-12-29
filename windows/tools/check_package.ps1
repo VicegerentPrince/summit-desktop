@@ -5,9 +5,10 @@ Installs the Store package, uses it as a person would, uninstalls it, and checks
 
 A folder of the same files is no test of the package: an installed one finds its DLLs, its own files and the registry
 differently. For CI's throwaway machines (the job `installed` in .github/workflows/windows.yml): it changes the
-wallpaper and the accent colour, and it needs Developer Mode and a package whose certificate Windows trusts.
+wallpaper, the accent colour and the taskbar, and it needs Developer Mode, a package whose certificate Windows trusts,
+and a PC that has never had Summit, because the first start is a check of its own.
 
-The report (REPORT\check.md, and a picture of the gallery) says what was checked; one failure makes the script fail.
+The report (REPORT\check.md, and pictures of the gallery) says what was checked; one failure makes the script fail.
 #>
 param([Parameter(Mandatory)] [string]$Package, [string]$Report = "check")
 
@@ -52,28 +53,179 @@ function Wall {
     (& $alias @args 2>&1 | Out-String).Trim()
 }
 
-# ---- three pictures of its own, so that nothing is downloaded
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 $library = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Wallpapers"
-New-Item $library -ItemType Directory -Force | Out-Null
-foreach ($p in @("orange", 210, 105, 40), @("purple", 110, 60, 170), @("teal", 30, 140, 130)) {
+# a picture of its own in the library, moved in when it is finished
+function Draw([string]$name, [int]$r, [int]$g, [int]$b) {
     $area = New-Object System.Drawing.Rectangle 0, 0, 3840, 2160
     $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
     $canvas = [System.Drawing.Graphics]::FromImage($picture)
     $canvas.FillRectangle((New-Object System.Drawing.Drawing2D.LinearGradientBrush $area,
-            ([System.Drawing.Color]::FromArgb($p[1], $p[2], $p[3])), ([System.Drawing.Color]::FromArgb(25, 25, 32)), 90), $area)
-    $picture.Save("$library\$($p[0]).jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            ([System.Drawing.Color]::FromArgb($r, $g, $b)), ([System.Drawing.Color]::FromArgb(25, 25, 32)), 90), $area)
+    $picture.Save("$work\$name.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
     $canvas.Dispose(); $picture.Dispose()
+    Move-Item "$work\$name.jpg" $library -Force
 }
+# the screen as it is now, for the report
+function Photo([string]$name) {
+    try {
+        $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $shot = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+        [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+        $shot.Save("$Report\$name.png")
+    } catch { Write-Host "no picture ${name}: $_" }
+}
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+public static class Desktop {
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Bar { public int Size; public IntPtr Window; public uint Message, Edge; public Rect Area; public IntPtr Param; }
+    [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint message, ref Bar bar);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string type, string title);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect area);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    static Bar New() { var b = new Bar(); b.Size = Marshal.SizeOf(typeof(Bar)); b.Window = FindWindowW("Shell_TrayWnd", null); return b; }
+    // the switch "Automatically hide the taskbar" in Settings
+    public static void HideTaskbar(bool on) { var b = New(); b.Param = (IntPtr)(on ? 1 : 2); SHAppBarMessage(0xA, ref b); }
+    public static bool TaskbarHides() { var b = New(); return ((long)SHAppBarMessage(0x4, ref b) & 1) == 1; }
+    public static Rect Taskbar() { var b = New(); SHAppBarMessage(0x5, ref b); return b.Area; }
+    public static Rect Gallery() { Rect r; GetWindowRect(FindWindowW(null, "Summit Wallpapers"), out r); return r; }
+
+    [StructLayout(LayoutKind.Sequential)] struct IconId { public int Size; public IntPtr Window; public uint Id; public Guid Guid; }
+    delegate bool Each(IntPtr window, IntPtr param);
+    [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref IconId id, out Rect area);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr param);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint what, int x, int y, int turn, UIntPtr extra);
+    public static Rect TrayIcon() {
+        var id = new IconId(); id.Size = Marshal.SizeOf(typeof(IconId)); Rect r;
+        EnumWindows((w, p) => { var n = new StringBuilder(128); GetClassNameW(w, n, 128);
+            if (!n.ToString().Contains("TrayIconMessageWindow")) return true; id.Window = w; return false; }, IntPtr.Zero);
+        int answer = Shell_NotifyIconGetRect(ref id, out r);
+        if (answer != 0) throw new Exception("Windows does not say where the icon is: 0x" + answer.ToString("x"));
+        return r;
+    }
+    // rests the pointer on a spot, then turns the wheel by one notch, clicks, double-clicks or right-clicks there
+    public static void Mouse(double x, double y, string what) {
+        SetCursorPos((int)x, (int)y);
+        Thread.Sleep(1500);
+        if (what == "wheel") { mouse_event(0x0800, 0, 0, -120, UIntPtr.Zero); return; }
+        uint down = what == "right click" ? 8u : 2u;
+        for (int i = 0; i < (what == "double click" ? 2 : 1); i++) {
+            mouse_event(down, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(60);
+            mouse_event(down * 2, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(90);
+        }
+    }
+    public static bool Shows(string title) { var w = FindWindowW(null, title); return w != IntPtr.Zero && IsWindowVisible(w); }
+}
+'@
 
 # ---- install
 $windows = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 $system = "$((Get-CimInstance Win32_OperatingSystem).Caption) $($windows.DisplayVersion), build $($windows.CurrentBuild).$($windows.UBR), $env:PROCESSOR_ARCHITECTURE"
 Write-Host $system
+if (Get-Process WWAHost -ErrorAction SilentlyContinue) {
+    # A Windows 11 that was never set up: the page asking for that covers the screen, and the taskbar waits for it. Once it
+    # is gone, Windows starts what starts at sign-in, for about a minute; Summit is to be installed after that.
+    Get-Process WWAHost | Stop-Process -Force; Start-Sleep 75
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2
+}
 Add-AppxPackage -Path $Package
 $app = Get-AppxPackage *SummitWallpapers*
 $own = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)"
 Check "It installs: $($app.Name) $($app.Version)" { $app.Status -eq "Ok" }
+
+# ---- a new PC: there is no Wallpapers folder, and the Start menu starts the app in System32, among Windows' own pictures
+if (Test-Path $library) { throw "$library is there already: this needs a PC that has never had Summit" }
+$log = "$own\LocalCache\Local\Summit\Logs\summit-wallpapers.log"
+function Log { Get-Content $log -Raw -ErrorAction SilentlyContinue }
+# how many pictures the library had, each time the gallery opened
+function Library { [regex]::Matches((Log), "gallery opens \((\d+) pictures") | ForEach-Object { [int]$_.Groups[1].Value } }
+function StartIt { Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!SummitWallpapers" }
+function IsOpen { (Log) -match "(?s).*gallery (opens|closes)" -and $Matches[1] -eq "opens" }
+# closed first if it is open; started again, the app opens the gallery of the copy that runs
+function OpenAgain {
+    if (IsOpen) { [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2 }
+    StartIt; Start-Sleep 5
+}
+(New-Object -ComObject Shell.Application).MinimizeAll()
+StartIt
+Check "It starts from the Start menu" { (Log) -match "started \(installed\)" } 120
+Check "... and opens the gallery with an empty library: none of Windows' own pictures" { @(Library).Count -ge 1 -and @(Library)[0] -eq 0 } 30
+Check "... having made the Wallpapers folder in Pictures" { Test-Path $library }
+Start-Sleep 6
+Photo "first-start"
+Draw "orange" 210 105 40
+Start-Sleep 3
+OpenAgain
+Check "A picture put in that folder shows up without a restart" { @(Library).Count -ge 2 -and @(Library)[-1] -ge 1 } 10
+Check "A second start does not start a second copy" { @(Get-Process pythonw -ErrorAction SilentlyContinue).Count -eq 1 }
+
+# ---- a taskbar that hides itself comes up over whatever is there
+[Desktop]::HideTaskbar($true); Start-Sleep 3
+OpenAgain
+$bar = [Desktop]::Taskbar(); $height = $bar.Bottom - $bar.Top
+$bottom = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Bottom
+Photo "hiding-taskbar"
+Check "With a taskbar that hides itself, the gallery opens above where it comes up" {
+    [Desktop]::TaskbarHides() -and $height -ge 30 -and [Desktop]::Gallery().Bottom -gt 0 -and [Desktop]::Gallery().Bottom -le $bottom - $height }
+[Desktop]::HideTaskbar($false); Start-Sleep 3
+Check "... and where the taskbar stays, right above it" { OpenAgain; [Desktop]::Gallery().Bottom -eq [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom }
+
+# ---- its icon, on the taskbar as most people put it
+Draw "purple" 110 60 170
+Draw "teal" 30 140 130
+foreach ($icon in Get-ChildItem "HKCU:\Control Panel\NotifyIconSettings" -ErrorAction SilentlyContinue) {
+    if ((Get-ItemProperty $icon.PSPath).ExecutablePath -match "SummitWallpapers.*pythonw") { Set-ItemProperty $icon.PSPath IsPromoted 1 -Type DWord }
+}
+Start-Sleep 3
+Check "Scrolling on its icon changes the wallpaper" {
+    $was = Wall current; $r = [Desktop]::TrayIcon(); [Desktop]::Mouse(($r.Left + $r.Right) / 2, ($r.Top + $r.Bottom) / 2, "wheel")
+    Start-Sleep 4; (Wall current) -ne $was } 30
+
+# ---- its button on the taskbar. Windows 11 lets an app ask for one; Windows Server refuses, so there nothing is offered
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$UI = [System.Windows.Automation.AutomationElement]
+function Find($in, $by, [string]$is) { $in.FindFirst("Descendants", (New-Object System.Windows.Automation.PropertyCondition($by, $is))) }
+function Top($by, [string]$is) { $UI::RootElement.FindFirst("Children", (New-Object System.Windows.Automation.PropertyCondition($by, $is))) }
+function Offer { $gallery = Top $UI::NameProperty "Summit Wallpapers"; if ($gallery) { Find $gallery $UI::NameProperty "Pin Summit to the taskbar" } }
+function Button { Find (Top $UI::ClassNameProperty "Shell_TrayWnd") $UI::AutomationIdProperty "Appid: $($app.PackageFamilyName)!SummitWallpapers" }
+function Use($element, [string]$what) {
+    if (-not $element) { return }                              # the checks after this say what is missing
+    $r = $element.Current.BoundingRectangle; [Desktop]::Mouse($r.X + $r.Width / 2, $r.Y + $r.Height / 2, $what); Start-Sleep 4
+}
+if ($windows.InstallationType -eq "Client") {
+    OpenAgain
+    Check "The gallery offers a button on the taskbar" { Offer } 15
+    Use (Offer) "click"
+    Photo "windows-asks"
+    $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    [Desktop]::Mouse($free.Right - 284, $free.Bottom - 45, "click")          # Yes, in the question beside the clock
+    Check "... Windows asks, and a Yes puts it there" { (Button) -and (Log) -match "the taskbar: yes" } 20
+    Start-Sleep 3
+    Photo "on-the-taskbar"
+    Check "A click on the button opens the gallery" { Use (Button) "click"; IsOpen }
+    Photo "gallery-from-button"
+    Check "... and the next one closes it" { Use (Button) "click"; -not (IsOpen) }
+    Check "A double click opens it too, and leaves it open" { Use (Button) "double click"; IsOpen }
+    Check "... or closes it" { Use (Button) "double click"; -not (IsOpen) }
+    Check "The wheel on it changes the wallpaper" { $was = Wall current; Use (Button) "wheel"; (Wall current) -ne $was } 30
+    Use (Button) "right click"
+    Photo "menu-of-the-button"
+    [System.Windows.Forms.SendKeys]::SendWait("{DOWN}{DOWN}{ENTER}")
+    Check "Its menu opens Settings" { [Desktop]::Shows("Summit Wallpapers settings") } 20
+} else {
+    OpenAgain
+    Check "No button on the taskbar is offered where Windows lets no app ask for one" { -not (Offer) }
+}
+# what the photo site or the network does is not the package's doing
+Check "Not a single warning in its log so far" { -not ((Log) -split "`n" | Where-Object { $_ -match "WARNING|ERROR|CRITICAL" -and $_ -notmatch "https://" }) }
+Copy-Item $log "$Report\summit-wallpapers.log"
+Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force      # the wall command is next, on its own
 
 # ---- what it can reach: written from inside the package, looked at from outside
 $keys = $AccentKey, "Software\Microsoft\Windows\DWM", "Control Panel\Desktop", "Software\Microsoft\Windows\CurrentVersion\Run",
@@ -97,9 +249,11 @@ $shown = Wall next
 Pop-Location
 Check "wall next shows the next picture, whatever files lie around" { (Test-Path $shown) -and (Wall current) -eq $shown }
 
-# ---- the accent colour, as its switch in Settings does it
-$null = Wall set "$library\orange.jpg"; Start-Sleep 3
-$before = Accent
+# ---- the accent colour, as its switch in Settings does it, over a colour chosen by hand: with Windows' own "from my
+# background" on, Windows picks a new one for every wallpaper in between
+Set-ItemProperty "HKCU:\Control Panel\Desktop" AutoColorization 0
+$null = Wall set "$library\orange.jpg"
+do { $before = Accent; Start-Sleep 5 } while ((Accent) -ne $before)
 $pick = Wall accent on
 Check "Accent colour on: Windows reports $pick to every app" { (Reported) -contains $pick } 15
 Check "... and brings its own copy for title bars in line" { (Accent) -ne $before -and (Value "Software\Microsoft\Windows\DWM" "AccentColor") -eq (Value $AccentKey "AccentColorMenu") } 15
@@ -121,20 +275,11 @@ $json.fullQuality = $true
 $null = Wall set "$library\orange.jpg"
 Check "Full quality on: it keeps a lossless PNG" { (Kind) -eq "PNG" } 15
 
-# ---- started from the Start menu
-(New-Object -ComObject Shell.Application).MinimizeAll()
-$log = "$own\LocalCache\Local\Summit\Logs\summit-wallpapers.log"
-Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!SummitWallpapers"
-Check "It starts from the Start menu" { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -match "started \(installed\)" } 120
-Check "... and opens the gallery" { (Get-Content $log -Raw) -match "gallery opens" } 30
+# ---- a later start, with pictures in the library
+StartIt
+Check "A later start opens the gallery on the library" { @(Library)[-1] -ge 3 -and (Log) -match "(?s)started \(installed\).*started \(installed\)" } 60
 Start-Sleep 6
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$shot = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-try { [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size); $shot.Save("$Report\gallery.png") } catch { Write-Host "no picture: $_" }
-Check "... without a single warning in its log" { (Get-Content $log -Raw) -notmatch "WARNING|ERROR|CRITICAL" }
-Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!SummitWallpapers"; Start-Sleep 8
-Check "A second start does not start a second copy" { @(Get-Process pythonw -ErrorAction SilentlyContinue).Count -eq 1 }
-Copy-Item $log "$Report\summit-wallpapers.log"
+Photo "later-start"
 
 # ---- uninstall
 Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force

@@ -12,6 +12,7 @@ import ctypes
 import ctypes.wintypes as wt
 import errno
 import os
+import sys
 import uuid
 import winreg
 
@@ -542,6 +543,23 @@ def promote_tray_icon(exe_path: str, tooltip: str | None = None) -> bool:
         return False
 
 
+def tray_icon_hidden(tooltip: str) -> bool:
+    """Is this app's icon behind the ^? (Windows 11; UNDOCUMENTED, only read.) False when Windows does not say. Each
+    version of a Store app is a program of its own to Windows, in a folder of its own, which tells the entries apart."""
+    folder = os.path.basename(os.path.dirname(os.path.dirname(sys.executable)))
+    program = (folder if sandbox.is_packaged() else os.path.basename(sys.executable)).lower()
+    try:
+        with winreg.OpenKey(HKCU, NOTIFY_KEY) as root:
+            for i in range(winreg.QueryInfoKey(root)[0]):
+                key = f"{NOTIFY_KEY}\\{winreg.EnumKey(root, i)}"
+                if (program in str(_read(key, "ExecutablePath", "")).lower()
+                        and str(_read(key, "InitialTooltip", "")).startswith(tooltip)):
+                    return not _read(key, "IsPromoted", 0)
+    except OSError:
+        pass
+    return False
+
+
 class APPBARDATA(ctypes.Structure):
     _fields_ = [("cbSize", wt.DWORD), ("hWnd", wt.HWND), ("uCallbackMessage", wt.UINT), ("uEdge", wt.UINT),
                 ("rc", wt.RECT), ("lParam", wt.LPARAM)]
@@ -549,17 +567,87 @@ class APPBARDATA(ctypes.Structure):
 
 shell32.SHAppBarMessage.argtypes = [wt.DWORD, ctypes.POINTER(APPBARDATA)]
 shell32.SHAppBarMessage.restype = ctypes.c_size_t
-ABM_GETTASKBARPOS = 0x5
+ABM_GETSTATE, ABM_GETTASKBARPOS = 0x4, 0x5
+ABS_AUTOHIDE = 0x1
 EDGE_LEFT, EDGE_TOP, EDGE_RIGHT, EDGE_BOTTOM = 0, 1, 2, 3
 
 
-def taskbar_edge() -> int:
-    """Which screen edge the taskbar is on (bottom unless moved, e.g. on Windows 10)."""
+def taskbar() -> tuple[int, int, bool]:
+    """The main taskbar: the screen edge it is on (the bottom one unless moved, as Windows 10 allows), how thick it is
+    in real pixels, and whether it hides itself until the pointer comes to that edge."""
     data = APPBARDATA()
     data.cbSize = ctypes.sizeof(data)
-    if shell32.SHAppBarMessage(ABM_GETTASKBARPOS, ctypes.byref(data)):
-        return int(data.uEdge)
-    return EDGE_BOTTOM
+    if not shell32.SHAppBarMessage(ABM_GETTASKBARPOS, ctypes.byref(data)):
+        return EDGE_BOTTOM, 0, False
+    edge, r = int(data.uEdge), data.rc
+    thickness = r.bottom - r.top if edge in (EDGE_TOP, EDGE_BOTTOM) else r.right - r.left
+    return edge, thickness, bool(shell32.SHAppBarMessage(ABM_GETSTATE, ctypes.byref(data)) & ABS_AUTOHIDE)
+
+
+user32.GetCursorPos.argtypes = [ctypes.POINTER(wt.POINT)]
+user32.WindowFromPoint.argtypes = [wt.POINT]
+user32.WindowFromPoint.restype = wt.HWND
+user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+user32.GetAncestor.restype = wt.HWND
+user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+user32.FindWindowW.argtypes = [wt.LPCWSTR, wt.LPCWSTR]
+user32.FindWindowW.restype = wt.HWND
+user32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+user32.GetWindowLongW.restype = wt.LONG
+user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+user32.MonitorFromWindow.restype = wt.HMONITOR
+GA_ROOT, GWL_EXSTYLE, WS_EX_TOPMOST, MONITOR_DEFAULTTONEAREST = 2, -20, 0x8, 2
+# the taskbar, those of other screens, and the hidden-icons flyout of Windows 11 and of Windows 10
+TASKBARS = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "TopLevelWindowForOverflowXamlIsland",
+            "NotifyIconOverflowWindow"}
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+
+
+user32.GetMonitorInfoW.argtypes = [wt.HMONITOR, ctypes.POINTER(MONITORINFO)]
+
+
+def holds_icons(window: int) -> bool:
+    """A taskbar, its hidden-icons flyout, or a taskbar of another make: always on top too, but never as large as the
+    screen, as a game or a slide show is."""
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(window, name, len(name))
+    if name.value in TASKBARS:
+        return True
+    r, screen = wt.RECT(), MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    monitor = user32.MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST)
+    if not (user32.GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOPMOST and user32.GetWindowRect(window, ctypes.byref(r))
+            and user32.GetMonitorInfoW(monitor, ctypes.byref(screen))):
+        return False
+    s = screen.rcMonitor
+    return not (r.left <= s.left and r.top <= s.top and r.right >= s.right and r.bottom >= s.bottom)
+
+
+def double_click_time() -> float:
+    """Seconds within which a second click makes a double click, as set in Windows."""
+    return user32.GetDoubleClickTime() / 1000
+
+
+def pointer() -> tuple[int, int]:
+    """Where the pointer is, in real pixels."""
+    at = wt.POINT()
+    user32.GetCursorPos(ctypes.byref(at))
+    return at.x, at.y
+
+
+def taskbar_under_pointer() -> int | None:
+    """The bar the pointer is on. None when another window is in front of it there, or where a taskbar that hides itself
+    would come up."""
+    window = user32.WindowFromPoint(wt.POINT(*pointer()))
+    root = user32.GetAncestor(window, GA_ROOT) if window else None
+    return root if root and holds_icons(root) else None
+
+
+def main_taskbar() -> int | None:
+    return user32.FindWindowW("Shell_TrayWnd", None)
 
 
 # ---- a hidden window for system messages: broadcasts, the hotkey, the mouse wheel over the tray icon -------------

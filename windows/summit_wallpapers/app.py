@@ -6,30 +6,34 @@
     Win+Alt+W ................. the gallery (another shortcut, or none, in Settings)
     right-click ............... the gallery, a random wallpaper, the library folder, Settings, Quit
 
-Started again (from the Start menu, say) it opens the gallery of the copy already running. --background (used
-when it starts with Windows) shows nothing; --gallery and --settings open those at once.
+Summit's own button on the taskbar (taskbar.py) does the same: click, scroll, right-click.
+
+Started again (from the Start menu, or that button) it opens the gallery of the copy already running (start.py).
+--background (used when it starts with Windows) shows nothing; --gallery and --settings open those at once.
 """
 from __future__ import annotations
 
-import hashlib
 import logging
 import logging.handlers
 import os
+import re
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl, QtMsgType, qInstallMessageHandler
+from PySide6.QtCore import QObject, QTimer, QUrl, QtMsgType, Signal, Slot, qInstallMessageHandler
 from PySide6.QtGui import QAction, QCursor, QFont
-from PySide6.QtNetwork import QLocalServer, QLocalSocket, QNetworkAccessManager, QNetworkProxyFactory, QNetworkRequest
+from PySide6.QtNetwork import QLocalServer, QNetworkAccessManager, QNetworkProxyFactory, QNetworkRequest
 from PySide6.QtQml import QQmlApplicationEngine, QQmlNetworkAccessManagerFactory, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import icons, package, platform_win, wall
+from . import icons, package, platform_win, taskbar, wall
 from .backend import Backend
+from .start import SERVER
 from .version import USER_AGENT, VERSION
 
 APP_NAME = "Summit Wallpapers"
@@ -38,7 +42,6 @@ HERE = Path(__file__).resolve().parent
 # a built copy (the Store package): the QML is staged beside the code, and BUILD marks it
 FROZEN = getattr(sys, "frozen", False) or (HERE / "BUILD").exists()
 PACKAGED = package.is_packaged()
-SERVER = "SummitWallpapers-" + hashlib.sha1(os.environ.get("USERNAME", "").encode()).hexdigest()[:10]
 HOTKEY_ID = 0x5357
 TIP = "Summit Wallpapers\nClick for the gallery · scroll to change · middle-click for a random one"
 
@@ -108,20 +111,13 @@ class _AgentNetworkFactory(QQmlNetworkAccessManagerFactory):
         return _AgentNetwork(parent)
 
 
-def send_to_running(message: str) -> bool:
-    """Hand MESSAGE to the copy already running; False when there is none."""
-    socket = QLocalSocket()
-    socket.connectToServer(SERVER)
-    if not socket.waitForConnected(400):
-        return False
-    socket.write(message.encode())
-    socket.flush()
-    socket.waitForBytesWritten(400)
-    socket.disconnectFromServer()
-    return True
+def _within(place: tuple | None, at: tuple[int, int]) -> bool:
+    return place is not None and place[0] <= at[0] < place[2] and place[1] <= at[1] < place[3]
 
 
 class App(QObject):
+    _button_found = Signal(object, object)        # a taskbar, and where Summit's button is on it (None: nowhere)
+
     def __init__(self, args: list[str]):
         super().__init__()
         self.backend = Backend(host=self)
@@ -137,7 +133,7 @@ class App(QObject):
             raise RuntimeError(f"the gallery did not load; see the log in {os.path.join(wall.LOCAL, 'Logs')}")
         self.root = self.engine.rootObjects()[0]
 
-        self._gallery_open = False
+        self._gallery_open, self._to_say = False, False
         self._dark_taskbar = platform_win.taskbar_dark()
         self.tray = QSystemTrayIcon(self)
         self.tray.setToolTip(TIP)
@@ -151,7 +147,16 @@ class App(QObject):
         self._hotkey_ok = False
         self.apply_hotkey()
         self._wheel, self._wheel_quiet_until = 0, 0.0
-        self._rect, self._rect_until = None, 0.0
+        self._rect, self._rect_until, self._behind = None, 0.0, False
+        # the button on the taskbar: asked about on a thread of its own, and only by the installed app, which has one
+        self._finder, self._finding = None, ThreadPoolExecutor(1, "taskbar") if PACKAGED else None
+        self._button_bar, self._button, self._button_until, self._looking = None, None, 0.0, False
+        self._last_bar, self._last_bar_at = None, 0.0
+        self._clicked, self._opened = None, 0.0
+        self._button_found.connect(self._on_button_found)
+        self.backend.pinAnswered.connect(self._on_pin_answered)
+        if self._finding:                         # not at once: a click on the button may have started this
+            QTimer.singleShot(5000, lambda: self._finding.submit(taskbar.set_menu))
         self._hover = QTimer(self, interval=250, timeout=self._watch_hover)
         self._hover.start()
 
@@ -163,17 +168,16 @@ class App(QObject):
         self.backend.start()
         if wall.settings()["firstRun"]:
             QTimer.singleShot(2500, self._first_run)
-        if "--settings" in args:
-            QTimer.singleShot(300, self.backend.openSettings)
-        elif "--gallery" in args:
-            QTimer.singleShot(300, lambda: self.show_gallery(True))
+        wish = next((w for w in ("settings", "gallery", "random", "next") if f"--{w}" in args), None)
+        if wish:
+            QTimer.singleShot(300, lambda: self.do(wish))
         log.info("Summit Wallpapers %s started (%s)", VERSION, "installed" if FROZEN else "from source")
 
     # ---- the menu and the icon ----------------------------------------------------------------------------------
 
     def _menu(self) -> QMenu:
         menu = QMenu()
-        gallery = QAction("Open the gallery", menu, triggered=lambda: self.show_gallery(True))
+        gallery = QAction("Open the gallery", menu, triggered=self._open_from_menu)
         font = gallery.font()
         font.setBold(True)
         gallery.setFont(font)
@@ -221,11 +225,20 @@ class App(QObject):
         if reason == QSystemTrayIcon.Trigger:
             # a click on the icon while the gallery is open first takes the focus from it, which closes it:
             # that click must not open it again
-            if time.monotonic() - self.backend.last_focus_loss < 0.5:
+            now = time.monotonic()
+            if now - self.backend.last_focus_loss < 0.5:
                 return
+            if self._gallery_open and now - self._opened < platform_win.double_click_time() + 0.2:
+                self.take_focus()                 # the third of three quick clicks
+                return
+            self._clicked = None
             self.show_gallery(not self._gallery_open)
         elif reason == QSystemTrayIcon.MiddleClick:
             self.backend.run(["random"], "random")
+
+    def _open_from_menu(self) -> None:
+        self._clicked = None
+        self.show_gallery(True)
 
     def show_gallery(self, open_: bool) -> None:
         self.root.setProperty("open", open_)
@@ -233,6 +246,11 @@ class App(QObject):
     def _on_gallery_open(self, open_: bool) -> None:
         self._gallery_open = open_
         self.tray.setIcon(icons.tray_icon(self._dark_taskbar, open_))
+        if open_:
+            self._opened = time.monotonic()
+            self.backend.look_at_taskbar()
+        elif self._to_say:
+            QTimer.singleShot(2000, self._say_where)      # unless it is back by then, out of its new button
 
     # ---- messages from Windows ---------------------------------------------------------------------------------
 
@@ -250,6 +268,7 @@ class App(QObject):
                     self._dark_taskbar = dark
                     self.tray.setIcon(icons.tray_icon(dark, self._gallery_open))
         elif msg == platform_win.WM_HOTKEY and wparam == HOTKEY_ID:
+            self._clicked = None
             self.show_gallery(not self._gallery_open)
         elif msg == platform_win.WM_INPUT:
             turn = self.messages.wheel(lparam)
@@ -258,15 +277,120 @@ class App(QObject):
         return None
 
     def _watch_hover(self) -> None:
-        # the icon's place, asked from Windows every 3 s; the pointer is the only thing read 10 times a second
-        now = time.monotonic()
-        if now >= self._rect_until:
-            self._rect, self._rect_until = self.tray.geometry(), now + 3
-        rect = self._rect
-        inside = rect.isValid() and not rect.isEmpty() and rect.adjusted(-2, -2, 2, 2).contains(QCursor.pos())
+        """Four times a second: is the pointer on the icon, or on the button? What is under the pointer costs next to
+        nothing to ask; where the two are, Windows is only asked while the pointer is on the taskbar."""
+        bar = platform_win.taskbar_under_pointer()
+        inside = bar is not None and (self._on_icon(bar) or self._on_button(bar))
+        if bar is None:
+            self._rect_until = 0.0                # a taskbar that hides itself moves the icon: ask anew
+        else:
+            self._last_bar, self._last_bar_at = bar, time.monotonic()
         self.messages.watch_mouse(inside)
         if not inside:
             self._wheel = 0
+
+    def _on_icon(self, bar: int) -> bool:
+        now = time.monotonic()
+        if now >= self._rect_until:
+            self._rect, self._rect_until = self.tray.geometry(), now + 1
+            # for an icon behind the ^ Windows names the ^, and the wheel on that is not meant for Summit
+            self._behind = bar == platform_win.main_taskbar() and platform_win.tray_icon_hidden(APP_NAME)
+        if self._behind or self._rect.isEmpty():
+            return False
+        return self._rect.adjusted(-2, -2, 2, 2).contains(QCursor.pos())
+
+    # ---- the button on the taskbar (taskbar.py) ------------------------------------------------------------------
+
+    def _on_button(self, bar: int) -> bool:
+        """Windows needs some milliseconds to say where the button is, so another thread asks. The answer counts for two
+        seconds: buttons move when other apps open and close."""
+        if self._finding is None:
+            return False
+        if not self._looking and (bar != self._button_bar or time.monotonic() >= self._button_until):
+            self._looking = True
+            self._finding.submit(lambda: self._button_found.emit(bar, self._find_button(bar)))
+        return bar == self._button_bar and _within(self._button, platform_win.pointer())
+
+    def _find_button(self, bar: int) -> tuple | None:
+        try:
+            self._finder = self._finder or taskbar.Button(taskbar.app_id())
+            return self._finder.place(bar)
+        except Exception as e:                    # Explorer just restarted, say: the next look asks the new one
+            log.info("the button: %s", e)
+            return None
+
+    @Slot(object, object)
+    def _on_button_found(self, bar, place) -> None:
+        self._button_bar, self._button, self._looking = bar, place, False
+        self._button_until = time.monotonic() + (2 if place else 10)
+
+    def _button_now(self, bar: int | None) -> tuple | None:
+        """Where the button is, waited for: a moment, never long."""
+        if self._finding is None or not bar:
+            return None
+        try:
+            place = self._finding.submit(self._find_button, bar).result(0.5)
+        except TimeoutError:
+            return None
+        self._on_button_found(bar, place)
+        return place
+
+    def clicked_button(self) -> tuple[int, int] | None:
+        """The middle of the button, in real pixels, when a click on it opens the gallery."""
+        b = self._clicked
+        return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) if b else None
+
+    def second_click(self) -> bool:
+        """The gallery loses the focus soon after it opened, and the pointer is still on the icon or the button: that is
+        the second half of a double click, which means what the first half does. It stays, and takes the focus back."""
+        soon = 1.5 if self._clicked else platform_win.double_click_time() + 0.2      # (for the button, do() has the last word)
+        bar = platform_win.taskbar_under_pointer() if time.monotonic() - self._opened < soon else None
+        if bar is None or not (_within(self._clicked, platform_win.pointer()) or self._on_icon(bar)):
+            return False
+        QTimer.singleShot(250, self.take_focus)
+        QTimer.singleShot(600, lambda: self.gallery_has_focus() or self.show_gallery(False))
+        return True
+
+    def take_focus(self) -> None:
+        if self._gallery_open:
+            self.backend.activate(self.root.property("popup"))
+
+    def _closed_it(self, button: tuple | None, clicked: float) -> bool:
+        """Was it this click that took the focus from an open gallery, and so closed it? Or the other half of that?"""
+        since = clicked - self.backend.last_focus_loss
+        return (-0.1 < since < platform_win.double_click_time() + 0.7
+                and _within(button, self.backend.focus_lost_at))
+
+    @Slot(bool)
+    def _on_pin_answered(self, yes: bool) -> None:
+        """The Yes was a click beside the gallery, which closed it, so a notification says what the new button does.
+        (It does not open again by itself: Windows would not give it the focus, and then no click elsewhere closes it.)"""
+        self._button_until = 0.0
+        if yes and not self._gallery_open:
+            self._to_say = True
+            self._say_where()
+
+    def do(self, wish: str, clicked: float | None = None) -> None:
+        """What a start while Summit runs asks for: a click on it in Start or on the taskbar, or that button's menu. CLICKED
+        is when Windows started that copy; on a slow PC, or after a double click, its message comes a good while later."""
+        if wish == "gallery":
+            clicked = time.monotonic() if clicked is None else clicked
+            bar = platform_win.taskbar_under_pointer()
+            if bar is None and time.monotonic() - self._last_bar_at < 1.5:
+                bar = self._last_bar              # clicked, and the pointer is on its way already
+            button = self._button_now(bar)
+            if not self._gallery_open:
+                if not self._closed_it(button, clicked):
+                    self._clicked = button
+                    self.show_gallery(True)
+            elif button and clicked > self._opened + platform_win.double_click_time():
+                self.show_gallery(False)
+            else:                                 # the second half of a double click
+                self.take_focus()
+        elif wish == "settings":
+            self.backend.openSettings()
+        elif wish in ("random", "next"):
+            self.backend.run([wish], "random" if wish == "random" else "step")
 
     def _on_wheel(self, turn: int) -> None:
         """Scrolling on the tray icon steps through the library: one notch, one picture, at most 4 a second."""
@@ -279,11 +403,8 @@ class App(QObject):
     def _on_connection(self) -> None:
         socket = self.server.nextPendingConnection()
         socket.waitForReadyRead(400)
-        message = bytes(socket.readAll()).decode(errors="replace").strip()
-        if message == "settings":
-            self.backend.openSettings()
-        elif message == "gallery":
-            self.show_gallery(True)
+        wish, _, clicked = bytes(socket.readAll()).decode(errors="replace").strip().partition(" ")
+        self.do(wish, float(clicked) if re.fullmatch(r"\d+\.\d+", clicked) else None)
 
     # ---- for the backend: the icon's place, the hotkey, start-up ---------------------------------------------
 
@@ -292,6 +413,9 @@ class App(QObject):
 
     def gallery_open(self) -> bool:
         return self._gallery_open
+
+    def gallery_has_focus(self) -> bool:
+        return bool(self.root.property("popup").property("active"))
 
     def apply_hotkey(self) -> None:
         s = wall.settings()
@@ -335,42 +459,55 @@ class App(QObject):
             platform_win.set_start_at_login(APP_NAME, self.start_command() if on else None)
 
     def _first_run(self) -> None:
-        """Once: the icon goes on the taskbar (not into the hidden-icons menu), Summit starts with Windows from
-        now on, and a notification says where everything is."""
+        """Once: the tray icon goes on the taskbar and not behind the ^ (from source; for the installed app the gallery
+        offers a button instead), Summit starts with Windows from now on, and a notification says where it is. While the
+        gallery is open that waits until it closes: Windows shows one at a time, and its question about the taskbar is
+        one too."""
         if not PACKAGED:
             process = getattr(sys, "_base_executable", sys.executable) if not FROZEN else sys.executable
             platform_win.promote_tray_icon(process, APP_NAME)
         self.set_start_at_login(True)
-        starter = not wall.library()
+        try:
+            starter = not wall.library()
+        except OSError as e:                      # no library to be had (see wall.prepare_folders): nothing to fill
+            log.warning("the library: %s", e)
+            starter = False
         if starter:                               # nothing to look at yet: 12 top-rated 4K photos to start with
             self.backend.run(["fetch", "-n", "12"], "starter")
         wall.save_settings(firstRun=False)
-        self.backend.settingsChanged.emit()
-        self.tray.showMessage("Summit Wallpapers is in your notification area",
-                              "Click the mountain for the gallery, scroll on it to change the wallpaper, "
-                              "right-click for Settings." + (" 12 photos to start with are on their way."
-                                                             if starter else ""), icons.app_icon(), 9000)
+        self.backend.reload_settings()
+        self._to_say = True
+        self._say_where()
+
+    def _say_where(self) -> None:
+        if self._gallery_open or not self._to_say:
+            return
+        self._to_say = False
+        where = "on your taskbar"
+        what = "Click it for the gallery, scroll on it to change the wallpaper, right-click it for Settings."
+        if not self.backend.property("pinned"):
+            where = "next to the clock"
+            if platform_win.tray_icon_hidden(APP_NAME):
+                where, what = "behind the ^ next to the clock", what + " Drag it onto the taskbar to keep it in sight."
+        self.tray.showMessage(f"The mountain is {where}", what, icons.app_icon(), 9000)
 
     def close(self) -> None:
         self._hover.stop()
         self.messages.close()
         self.backend.shutdown()
+        if self._finding:
+            self._finding.shutdown(wait=False, cancel_futures=True)
         self.tray.hide()
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv if argv is None else argv)
-    if PACKAGED:
-        # from the Start menu: the gallery; from the startup task at sign-in: just the tray icon
-        argv.append("--background" if package.started_at_sign_in() else "--gallery")
-    else:
+def main(argv: list[str]) -> int:
+    """The app itself, for the one copy that runs (see start.py)."""
+    setup_logging()                           # before Qt, which may have something to say as it starts
+    if not PACKAGED:
         platform_win.set_app_id(APP_ID)        # a packaged app has its own identity already
     QQuickStyle.setStyle("FluentWinUI3")
     app = QApplication(argv)
-    # already running: a start from the Start menu opens its gallery; a start with Windows does nothing
-    if send_to_running("settings" if "--settings" in argv else "nothing" if "--background" in argv else "gallery"):
-        return 0
-    setup_logging()
+    wall.prepare_folders()
     wall.migrate()
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)

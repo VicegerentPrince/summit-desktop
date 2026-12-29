@@ -18,7 +18,7 @@ ApplicationWindow {
     color: Backend.dark ? "#202020" : "#f3f3f3"
 
     onVisibleChanged: if (visible) Backend.prepareSettingsWindow(settings)
-    onActiveChanged: if (active) Backend.refresh_theme()      // back from Windows' own Settings, perhaps
+    onActiveChanged: if (active) { Backend.refresh_theme(); Backend.look_at_taskbar() }     // back from Windows' own Settings, perhaps
 
     readonly property color ink: Backend.dark ? "#ffffff" : "#1b1b1b"
     readonly property color subtle: Backend.dark ? Qt.rgba(1, 1, 1, 0.72) : Qt.rgba(0, 0, 0, 0.62)
@@ -408,7 +408,21 @@ ApplicationWindow {
                 }
 
                 // ---- start-up and updates
-                Heading { text: "Start-up and updates" }
+                Heading { text: Backend.store ? "Taskbar and start-up" : "Start-up and updates" }
+                Card {
+                    visible: Backend.store
+                    glyph: "pin"
+                    title: "On the taskbar"
+                    note: Backend.pinned ? "Click Summit there for the gallery, scroll on it to change the wallpaper, right-click it for more."
+                          : Backend.canPin ? "Keeps Summit in sight: click it for the gallery, scroll on it to change the wallpaper. Windows asks you to confirm."
+                          : "Right-click Summit Wallpapers in Start and choose Pin to taskbar."
+                    Button {
+                        visible: Backend.canPin && !Backend.pinned
+                        enabled: !Backend.askingToPin
+                        text: Backend.askingToPin ? "Windows asks you…" : "Pin"
+                        onClicked: Backend.pin()
+                    }
+                }
                 Card {
                     glyph: "power"
                     title: "Start with Windows"

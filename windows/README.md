@@ -27,6 +27,8 @@ This is the wallpaper gallery from [Summit](../README.md), a glass desktop for K
 - **Scroll on the tray icon** for the next or previous wallpaper, without opening anything. **Middle-click** for
   a random one. **Win+Ctrl+W** opens the gallery from anywhere. If another app holds that shortcut, Summit picks
   a free one; Settings shows which, and lets you choose your own.
+- **Or keep the mountain on your taskbar.** The gallery offers it, and Windows asks you to confirm. Click it there for
+  the gallery, scroll on it to change the wallpaper, right-click it for Random, Next and Settings.
 - **Library** is the Wallpapers folder in your Pictures. Drop any picture in and it shows up.
 - **Discover** pages through Wallhaven's top-rated photos, by topic or by search. It asks only for pictures at
   least as large as your largest screen, and never below 4K. Safe-for-work only: the General category, plus
@@ -64,11 +66,13 @@ Free from the [Microsoft Store](https://apps.microsoft.com/detail/9N8ZBZV65MTP),
 version 2004 or later. The Store keeps it up to date, and it needs no admin rights. On the first start Summit:
 
 - opens the gallery, and fetches 12 top-rated photos if your library is empty
+- offers you a button on the taskbar
 - starts with Windows from then on (one switch in Settings to stop)
-- says in a notification where everything is
+- says in a notification where to find it
 
-Windows puts new icons in the hidden-icons menu, the ^ next to the clock. Drag the mountain from there onto the taskbar
-to keep it in sight.
+Windows lets no app put itself on the taskbar, and puts new tray icons behind the ^ next to the clock. To keep the
+mountain in sight, click **Pin** in the gallery and say Yes to Windows. Or drag the tray icon out from behind the ^. On a
+Windows without the updates of 2026, right-click Summit Wallpapers in Start and choose Pin to taskbar.
 
 ### From a terminal
 
@@ -119,6 +123,7 @@ From source, turn off **Start with Windows** and quit from the tray icon instead
 | `summit_wallpapers/wall.py` | the widget's `wall`: the library, Wallhaven, thumbnails, the OKLab accent picker |
 | `summit_wallpapers/platform_win.py`, `lockscreen.py` | Windows itself: IDesktopWallpaper, the lock screen (WinRT), accent registry, raw input, the hotkey |
 | `summit_wallpapers/backend.py`, `app.py` | what the QML asks for; the tray icon and everything around it |
+| `summit_wallpapers/start.py`, `taskbar.py` | one copy at a time, and a fast hand-over to it; the button on the taskbar |
 | `tests/` | `uv run python -m pytest` |
 | `tools/render.py` | draws the gallery off-screen, for checks and these screenshots |
 | `tools/build_package.py`, `check_package.ps1` | the Microsoft Store package; and a test that installs it on a real Windows 11, uses it and uninstalls it |

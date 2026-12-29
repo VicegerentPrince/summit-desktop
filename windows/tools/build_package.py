@@ -35,7 +35,7 @@ PYTHON = "3.13.17"                 # the python.org release the venv uses too
 PYSIDE = "6.12.1"
 # The Store takes each package version once. Raise this to send another package of the same Summit version, and put
 # it back to 0 when VERSION goes up: Summit 1.3.3 with REVISION 1 is package 1.3.301.0.
-REVISION = 1
+REVISION = 2
 OUT = HERE / "build" / "package"
 CACHE = HERE / "build" / "cache"
 
@@ -71,9 +71,9 @@ def _run(main, argv):
     os._exit(code or 0)
 
 
-if "pythonw" in _names and not _args:
-    from summit_wallpapers.app import main
-    _run(main, ["Summit Wallpapers"])
+if "pythonw" in _names and (not _args or _args[0] in ("random", "next", "settings")):     # the menu of its button
+    from summit_wallpapers.start import main
+    _run(main, ["Summit Wallpapers", *("--" + a for a in _args)])
 # Everything typed after `wall` is for it, never a Python script to run. The one exception is wall's own helper, which
 # it starts as `python -m summit_wallpapers.wall after-switch ...` and which finds its way without this. (Python answers
 # its own options, like --help, before it gets here: `wall` and `wall help` are ours.)
@@ -176,8 +176,9 @@ def audit(root: Path) -> None:
 
 def logos(assets: Path) -> None:
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QImage
-    from summit_wallpapers import icons
+    from PySide6.QtGui import QGuiApplication, QImage
+    from summit_wallpapers import icons, taskbar
+    QGuiApplication.instance() or QGuiApplication([])          # what QPixmap needs
     logo = QImage(str(icons.logo_path()))
     assets.mkdir(parents=True, exist_ok=True)
     for name, size in (("Square44x44Logo", 44), ("Square150x150Logo", 150), ("StoreLogo", 50)):
@@ -187,6 +188,8 @@ def logos(assets: Path) -> None:
             for target in (16, 24, 32, 48, 256):
                 img = logo.scaled(target, target, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                 img.save(str(assets / f"{name}.targetsize-{target}_altform-unplated.png"))
+    for word, _text, glyph in taskbar.MENU:
+        icons.menu_icon(glyph).save(str(assets / f"Menu-{word}.png"))
 
 
 def build(name: str, publisher: str, publisher_name: str, out: Path = OUT) -> Path:
@@ -219,7 +222,9 @@ def build(name: str, publisher: str, publisher_name: str, out: Path = OUT) -> Pa
     shutil.copytree(HERE / "summit_wallpapers", app / "summit_wallpapers",
                     ignore=shutil.ignore_patterns("__pycache__", "qml"))
     assemble.stage(app / "summit_wallpapers" / "qml")
-    (app / "summit_wallpapers" / "VERSION").write_text(VERSION + "\n", encoding="utf-8")
+    # Settings and the log name the package, 1.3.302 say: two of the same Summit version must not look alike in a report
+    version = package_version(VERSION, REVISION)
+    (app / "summit_wallpapers" / "VERSION").write_text(version.removesuffix(".0") + "\n", encoding="utf-8")
     (app / "summit_wallpapers" / "BUILD").write_text("store\n", encoding="utf-8")
     assets = app / "summit_wallpapers" / "assets"
     assets.mkdir(parents=True, exist_ok=True)
@@ -228,7 +233,6 @@ def build(name: str, publisher: str, publisher_name: str, out: Path = OUT) -> Pa
     (app / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
 
     logos(out / "Assets")
-    version = package_version(VERSION, REVISION)
     (out / "AppxManifest.xml").write_text(manifest(name, publisher, publisher_name, version), encoding="utf-8")
     audit(out)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())

@@ -6,7 +6,7 @@ import QtQuick.Effects
 // texture, so a tile costs no extra layer however many are on screen.
 Item {
     id: root
-    property alias source: picture.source
+    property url source
     property alias fillMode: picture.fillMode
     property alias asynchronous: picture.asynchronous
     property alias sourceSize: picture.sourceSize
@@ -41,10 +41,21 @@ Item {
         color: root.color
         visible: root.color.a > 0
     }
+    // Windows lets nobody read a picture while it is still being copied into the library: look again after 1, 2, 4 and
+    // 8 seconds. The number after the ? makes it a new address for the same file.
+    property int looks: 0
+    onSourceChanged: { again.stop(); looks = 0 }
+    Timer {
+        id: again
+        interval: 1000 << root.looks
+        onTriggered: root.looks++
+    }
     Image {
         id: picture
         anchors.fill: parent
         visible: false              // drawn by the shader below
+        source: root.looks > 0 ? root.source + "?" + root.looks : root.source
+        onStatusChanged: if (status === Image.Error && root.looks < 4 && /^file:/.test(root.source)) again.start()
     }
     ShaderEffect {
         anchors.fill: parent

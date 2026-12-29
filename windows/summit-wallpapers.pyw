@@ -5,6 +5,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from summit_wallpapers.app import main  # noqa: E402
+from summit_wallpapers.start import main  # noqa: E402
 
 sys.exit(main())
