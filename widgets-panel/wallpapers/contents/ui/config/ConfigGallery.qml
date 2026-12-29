@@ -12,11 +12,13 @@ KCM.SimpleKCM {
 
     property int cfg_galleryStyle
     property int cfg_galleryStyleDefault: 1
-    // on the General page; Plasma hands every page every setting
+    // on the other pages; Plasma hands every page every setting
     property bool cfg_matchAccent
     property bool cfg_matchAccentDefault: false
     property bool cfg_frostOtherScreens
     property bool cfg_frostOtherScreensDefault: false
+    property string cfg_alphaCodersKey
+    property string cfg_alphaCodersKeyDefault: ""
 
     readonly property color ink: Kirigami.Theme.textColor
     readonly property color paper: Kirigami.Theme.backgroundColor

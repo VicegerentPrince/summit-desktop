@@ -16,5 +16,9 @@
     <entry name="frostOtherScreens" type="Bool">
       <default>false</default>
     </entry>
+    <!-- your own key: Discover also searches Alpha Coders with it -->
+    <entry name="alphaCodersKey" type="String">
+      <default></default>
+    </entry>
   </group>
 </kcfg>

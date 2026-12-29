@@ -1,5 +1,7 @@
 """The wall library's own logic: paths, the library, switching, pictures, downloads, accent colours, settings."""
 import os
+import re
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QBuffer, QIODevice
@@ -151,11 +153,82 @@ def _jpeg(width, height, fmt=b"jpg") -> bytes:
 def test_downloads_are_sized_for_the_screen(lib, monkeypatch, width, height, fmt, same_bytes, expect):
     data = _jpeg(width, height, fmt)
     monkeypatch.setattr(wall, "get", lambda url, binary=False, **kw: data)
-    out = wall.download({"id": "abc123", "path": "https://example.invalid/x"}, (3840, 2160), say=lambda _: None)
+    out = wall.download("wallhaven-abc123", "https://example.invalid/x", (3840, 2160), say=lambda _: None)
     size = QImageReader(out).size()
     assert (size.width(), size.height()) == expect
     assert (open(out, "rb").read() == data) is same_bytes
     assert os.path.exists(wall.thumb_path(out))
+
+
+def test_pictures_come_from_wallhaven_by_id_and_from_alpha_coders_by_address(lib, monkeypatch):
+    asked = []
+
+    def get(url, binary=False, **kw):
+        asked.append(url)
+        if binary:
+            return _jpeg(3840, 2160)
+        rating = {"good11": "sfw", "sketch": "sketchy"}.get(url.rpartition("/")[2])
+        return {"data": {"id": "good11", "purity": rating, "path": "https://w.wallhaven.cc/full/x.jpg"}} if rating else None
+    monkeypatch.setattr(wall, "get", get)
+    address = "https://images7.alphacoders.com/131/1311951.png"
+
+    def added(what):
+        asked.clear()
+        n, last = wall.add([what], say=lambda _: None)
+        return n, os.path.basename(last or "")
+    assert added("good11") == (1, "wallhaven-good11.jpg")
+    assert added(address) == (1, "alphacoders-1311951.jpg") and asked == [address]
+    assert added(address) == (0, "alphacoders-1311951.jpg") and asked == []          # in the library already
+    assert added("sketch") == (0, "")
+    for other in ("https://example.com/131/1.jpg", "https://images.alphacoders.com.example.com/1/2.jpg",
+                  "http://images.alphacoders.com/1/2.jpg", "https://images.alphacoders.com/1/2.jpg?x=/../3.jpg"):
+        assert added(other) == (0, "") and all(url.startswith(wall.API) for url in asked)
+
+
+def test_every_search_leaves_the_same_tags_out(lib, monkeypatch):
+    """The gallery, this app and the Plasma widget's `wall` each keep the list."""
+    ui = Path(__file__).resolve().parents[2] / "widgets-panel" / "wallpapers" / "contents"
+    gallery = re.search(r"var unwanted = \[(.*?)\]", (ui / "ui" / "gallery" / "search.js").read_text("utf-8"), re.S)
+    plasma = re.search(r'^UNWANTED = """(.*?)"""', (ui / "code" / "wall").read_text("utf-8"), re.S | re.M)
+    here = re.split(r",\s+", wall.UNWANTED)
+    assert len(here) > 25
+    assert re.findall(r'"([^"]+)"', gallery.group(1)) == here == re.split(r",\s+", plasma.group(1))
+    assert '-ecchi' in wall.CLEAN and '-"bunny suit"' in wall.CLEAN and "-lying" not in wall.CLEAN
+
+
+def test_pictures_nobody_chose_are_held_to_more(lib, monkeypatch):
+    """The daily one, and what `wall fetch` brings when it is not told what to look for."""
+    source = Path(__file__).resolve().parents[2] / "widgets-panel" / "wallpapers" / "contents" / "code" / "wall"
+    plasma = re.search(r'^UNCHOSEN = """(.*?)"""', source.read_text("utf-8"), re.S | re.M)
+    assert re.split(r",\s+", plasma.group(1)) == re.split(r",\s+", wall.UNCHOSEN)
+    assert wall.SPOTLESS.startswith(wall.CLEAN + " -") and "-lying" in wall.SPOTLESS and '-"tight clothing"' in wall.SPOTLESS
+
+    def asked(run):
+        urls = []
+        monkeypatch.setattr(wall, "get", lambda url, binary=False, **kw: urls.append(url))
+        run()
+        return [wall.urllib.parse.parse_qs(wall.urllib.parse.urlsplit(url).query) for url in urls]
+
+    def daily():
+        with pytest.raises(wall.WallError):
+            wall.daily(say=lambda _: None)
+    words = asked(lambda: wall.fetch(1, ["ben", "10"], say=lambda _: None))
+    none, today = asked(lambda: wall.fetch(1, [], say=lambda _: None)), asked(daily)
+    assert words and none and today and all(q["purity"] == ["100"] for q in words + none + today)
+    assert all(q["q"] == [f"ben 10 {wall.CLEAN}"] for q in words)
+    assert all(q["q"][0].endswith(wall.SPOTLESS) for q in none + today)
+
+
+@pytest.mark.parametrize("screens, says", [
+    ([(1920, 1080)], "3840x2160 (largest screen 1920x1080)"),
+    ([(1920, 1080), (1440, 2560)], "3840x2160 (largest screen 1440x2560)"),
+    ([(5120, 2880), (3840, 2160)], "5120x2880 (largest screen 5120x2880)"),
+    ([], "3840x2160"),
+])
+def test_downloads_are_sized_for_the_largest_screen_and_at_least_4k(lib, monkeypatch, screens, says):
+    monkeypatch.setattr(platform_win, "screen_modes", lambda: screens)
+    lines = []
+    assert wall.run(["size"], say=lines.append) == 0 and lines == [says]
 
 
 # ---- accent colours ------------------------------------------------------------------------------------------------
@@ -266,6 +339,7 @@ def test_a_favourite_daily_photo_is_never_deleted(lib):
     assert os.path.exists(paths[0]) and not os.path.exists(paths[1])
 
 
-def test_credits_link_to_wallhaven():
-    assert wall.wallhaven_page("C:\\x\\wallhaven-e7kpl8.jpg") == "https://wallhaven.cc/w/e7kpl8"
-    assert wall.wallhaven_page("C:\\x\\my-photo.jpg") == ""
+def test_credits_link_to_the_photos_page():
+    assert wall.photo_page("C:\\x\\wallhaven-e7kpl8.jpg") == "https://wallhaven.cc/w/e7kpl8"
+    assert wall.photo_page("C:\\x\\alphacoders-1311951.jpg") == "https://wall.alphacoders.com/big.php?i=1311951"
+    assert wall.photo_page("C:\\x\\my-photo.jpg") == ""

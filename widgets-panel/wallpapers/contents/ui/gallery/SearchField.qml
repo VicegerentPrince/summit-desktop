@@ -9,7 +9,7 @@ Item {
     property bool plain: false
     property bool collapsible: false
     property real openWidth: 260
-    property string placeholder: "Search Wallhaven"
+    property string placeholder: "Search wallpapers"
     readonly property bool opened: !collapsible || input.activeFocus || input.text !== ""
     signal accepted(string text)
     signal cleared()

@@ -104,7 +104,7 @@ Item {
         orientation: Qt.Vertical
         onWheel: event => {
             const max = Math.max(0, flick.contentWidth - flick.width)
-            scroller.target = Math.max(0, Math.min(max, scroller.target - event.angleDelta.y * 0.7))
+            scroller.target = Math.max(0, Math.min(max, scroller.target - event.angleDelta.y * 1.4))
         }
     }
 }

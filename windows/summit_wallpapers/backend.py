@@ -476,6 +476,7 @@ class Backend(QObject):
     eachScreen = Property(bool, lambda s: bool(s._settings["eachScreen"]), notify=settingsChanged)
     changeEvery = Property(str, _setting("changeEvery"), notify=settingsChanged)
     changeFrom = Property(str, _setting("changeFrom"), notify=settingsChanged)
+    alphaCodersKey = Property(str, _setting("alphaCodersKey"), notify=settingsChanged)
     autoUpdate = Property(bool, lambda s: bool(s._settings["autoUpdate"]), notify=settingsChanged)
     startAtLogin = Property(bool, lambda s: bool(s.host and s.host.starts_at_login()), notify=settingsChanged)
     fullQuality = Property(bool, lambda s: bool(s._settings["fullQuality"]), notify=settingsChanged)
@@ -525,6 +526,10 @@ class Backend(QObject):
     @Slot(str)
     def setChangeFrom(self, source: str) -> None:
         self._save(changeFrom=source if source in ("library", "discover") else "library")
+
+    @Slot(str)
+    def setAlphaCodersKey(self, key: str) -> None:
+        self._save(alphaCodersKey=key.strip())
 
     @Slot(bool)
     def setEachScreen(self, on: bool) -> None:

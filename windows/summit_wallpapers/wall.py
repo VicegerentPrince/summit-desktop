@@ -7,24 +7,25 @@
     wall fav [off] [FILE]            favourite the picture on the desktop (or FILE): shuffles pick it 3 times
                                      as often, and the daily clean-up never deletes it
     wall hide [off] [FILE]           never show it again in a shuffle
-    wall info [FILE]                 its Wallhaven page, with the photographer
+    wall info [FILE]                 its page on Wallhaven or Alpha Coders, with the photographer
     wall current                     print the current picture
     wall list                        list the library
     wall fetch [-n N] [WORDS...]     download N more top-rated photographs from Wallhaven
                                      (default 6; WORDS narrow the search, e.g. "wall fetch -n 8 aurora")
-    wall add [--use] ID [ID...]      download Wallhaven pictures by id (--use: switch to the last one)
+    wall add [--use] ID [ID...]      download pictures (--use: switch to the last one). ID is a Wallhaven id, or the
+                                     address of a picture on images.alphacoders.com
     wall thumbs                      rebuild the gallery thumbnails
     wall accent on | off | status    let the Windows accent colour follow the wallpaper, or stop
     wall accent [FILE]               pick the accent from the current (or given) picture once
     wall lock on | off | status      let the lock screen follow the desktop (on by default), or stop
-    wall size                        print the resolution downloads are sized for
+    wall size                        print the resolution downloads are sized for, and your largest screen's
 
 The library is the Wallpapers folder in your Pictures: drop any picture in there and it shows up in the gallery.
 
 Resolution: only pictures at least as large as your largest screen are requested, and never less than 4K, so
 the library stays sharp when you plug in a bigger monitor. Anything larger is scaled down to that on arrival.
-Only safe-for-work results are requested: Wallhaven's "General" category, plus "Anime" when you give search
-words (wall fetch gojo), with fan-service tags left out.
+Only safe-for-work results are requested, from Wallhaven's "General" category, plus "Anime" when you give search
+words (wall fetch gojo); pictures whose tags say otherwise are left out.
 
 This is the Windows port of the Plasma widget's `wall` (widgets-panel/wallpapers/contents/code/wall): the
 library, Wallhaven and accent logic are the same; Windows does the rest, and Qt's QImage does the pictures.
@@ -66,6 +67,7 @@ ACCENT_BACKUP = os.path.join(CONFIG, "accent-before-summit.json")
 EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp")
 WINDOWS_READS = (".jpg", ".jpeg", ".jfif", ".png", ".bmp")   # what Windows shows as a wallpaper without a codec
 API = "https://wallhaven.cc/api/v1"
+ALPHA_CODERS = re.compile(r"https://images\d*\.alphacoders\.com/\d+/(\d+)\.(?:jpe?g|png|webp)")   # one of its pictures
 UA = {"User-Agent": USER_AGENT}
 DEFAULT_QUERIES = ["mountains photography", "landscape night stars", "lake reflection mountains", "fog forest",
                    "aurora", "snow peak", "minimal landscape"]
@@ -82,6 +84,7 @@ DEFAULTS = {"galleryStyle": 1, "accent": False, "lockScreen": True, "autoUpdate"
             "offerPin": True,             # the gallery offers a button on the taskbar, until that is answered
             "changeEvery": "never",       # never | hour | day | login
             "changeFrom": "library",      # library | discover (a new top-rated photo each time)
+            "alphaCodersKey": "",         # your own key: Discover also searches Alpha Coders with it
             "lastChange": ""}             # ISO time of the last switch, so a schedule survives sleep and restarts
 
 
@@ -189,16 +192,18 @@ def current() -> str:
     return shown if shown and os.path.exists(shown) else ""
 
 
-def target_size() -> tuple[int, int]:
-    """Largest connected screen in real pixels, but at least 4K."""
-    w, h = 3840, 2160
+def largest_screen() -> tuple[int, int] | None:
+    """The largest connected screen in real pixels; None when Windows does not say."""
     try:
-        for mw, mh in platform_win.screen_modes():
-            if mw * mh > w * h:
-                w, h = mw, mh
+        return max(platform_win.screen_modes(), key=lambda mode: mode[0] * mode[1], default=None)
     except OSError:
-        pass
-    return w, h
+        return None
+
+
+def target_size() -> tuple[int, int]:
+    """The largest connected screen, but at least 4K."""
+    w, h = largest_screen() or (0, 0)
+    return (w, h) if w * h > 3840 * 2160 else (3840, 2160)
 
 
 # ---- pictures (Qt's QImage: signed DLLs, and no GUI needed) -------------------------------------------------------
@@ -698,10 +703,11 @@ def is_marked(path: str, kind: str) -> bool:
     return bool(path) and os.path.basename(path).lower() in marks()[kind]
 
 
-def wallhaven_page(path: str) -> str:
-    """The photo's page on Wallhaven (its photographer, tags and licence notes), or "" for your own pictures."""
-    m = re.match(r"wallhaven-([a-z0-9]+)\.[a-z]+$", os.path.basename(path or "").lower())
-    return f"https://wallhaven.cc/w/{m.group(1)}" if m else ""
+def photo_page(path: str) -> str:
+    """The photo's page on the web (its photographer, tags and licence notes), or "" for your own pictures."""
+    m = re.match(r"(wallhaven|alphacoders)-([a-z0-9]+)\.[a-z]+$", os.path.basename(path or "").lower())
+    pages = {"wallhaven": "https://wallhaven.cc/w/", "alphacoders": "https://wall.alphacoders.com/big.php?i="}
+    return pages[m.group(1)] + m.group(2) if m else ""
 
 
 # ---- Wallhaven ------------------------------------------------------------------------------------------------
@@ -719,20 +725,20 @@ def get(url: str, binary: bool = False, tries: int = 4, timeout: int = 60):
             time.sleep(4 + 4 * a)
 
 
-def download(item: dict, size=None, replace: bool = False, say=print) -> str | None:
-    """item: a Wallhaven record. Saves a JPEG no larger than needed. Returns the saved path or None."""
-    out = os.path.join(LIB, f"wallhaven-{item['id']}.jpg")
+def download(name: str, url: str, size=None, replace: bool = False, say=print) -> str | None:
+    """Saves the picture at URL as NAME.jpg in the library, no larger than needed. Returns its path or None."""
+    out = os.path.join(LIB, f"{name}.jpg")
     if os.path.exists(out) and not replace:
         return out if size == "existing-ok" else None
     if not isinstance(size, tuple):
         size = target_size()
-    data = get(item["path"], binary=True)
+    data = get(url, binary=True)
     if not data:
         return None
     try:
         img = _read_image(data=data)
     except WallError:
-        say(f"  {item['id']}: not a readable picture")
+        say(f"  {name}: not a readable picture")
         return None
     w, h = img.width(), img.height()
     os.makedirs(LIB, exist_ok=True)
@@ -754,24 +760,38 @@ def download(item: dict, size=None, replace: bool = False, say=print) -> str | N
     return out
 
 
-# Anime is only searched together with these left out: "safe for work" is set by hand on Wallhaven, and fan
-# service sometimes slips through it (the gallery's Discover tab uses the same list)
-CLEAN = ('-ecchi -nude -lingerie -underwear -panties -bikini -swimwear -cleavage -"big boobs" -thighs '
-         '-"thigh-highs" -stockings -pantyhose -"bare shoulders"')
+# Every search leaves these tags out: "safe for work" is set by hand on Wallhaven, and pin-ups slip through it.
+# The gallery has the same list; its gallery/search.js says how it was chosen.
+UNWANTED = """ecchi, hentai, erotic, suggestive, nude, topless, lingerie, underwear, panties, bra, bikini,
+    swimwear, swimsuit, cleavage, boobs, breasts, underboob, sideboob, ass, upskirt, thighs, bunny suit,
+    see-through clothing, skimpy clothes, bent over, spread legs, foot sole, toes, foot fetishism, loli, bondage,
+    gore"""
+# A picture that nobody chose has to be beyond doubt, and with 70,000 to pick from that costs nothing.
+UNCHOSEN = """thigh-highs, stockings, pantyhose, zettai ryouiki, garter, fishnet, leotard, bunny girl, miniskirt,
+    short shorts, bare shoulders, midriff, belly, armpits, feet, barefoot, tight clothing, lying"""
+
+
+def without(tags):
+    return " ".join(f"-{w}" if w.isalnum() else f'-"{w}"' for w in re.split(r",\s+", tags))
+
+
+CLEAN = without(UNWANTED)
+SPOTLESS = f"{CLEAN} {without(UNCHOSEN)}"
 
 
 def fetch(n: int, words: list[str], say=print) -> int:
     size = target_size()
     have = {os.path.basename(p).lower() for p in library()}
-    queries = [" ".join(words) + " " + CLEAN] if words else random.sample(DEFAULT_QUERIES, len(DEFAULT_QUERIES))
+    queries = [" ".join(words)] if words else random.sample(DEFAULT_QUERIES, len(DEFAULT_QUERIES))
     got = 0
     for q in queries:
         for page in range(1, 11):
             if got >= n:
                 return got
             d = get(f"{API}/search?" + urllib.parse.urlencode({
-                "q": q, "categories": "110" if words else "100", "purity": "100", "atleast": f"{size[0]}x{size[1]}",
-                "ratios": "16x9,16x10", "sorting": "favorites", "order": "desc", "page": page}))
+                "q": f"{q} {CLEAN if words else SPOTLESS}", "categories": "110" if words else "100", "purity": "100",
+                "atleast": f"{size[0]}x{size[1]}", "ratios": "landscape", "sorting": "favorites", "order": "desc",
+                "page": page}))
             if not d or not d.get("data"):
                 break
             for item in d["data"]:
@@ -779,7 +799,7 @@ def fetch(n: int, words: list[str], say=print) -> int:
                     return got
                 if f"wallhaven-{item['id']}.jpg" in have:
                     continue
-                if download(item, size, say=say):
+                if download(f"wallhaven-{item['id']}", item["path"], size, say=say):
                     got += 1
                     have.add(f"wallhaven-{item['id']}.jpg")
             time.sleep(1.5)
@@ -822,14 +842,14 @@ def daily(background: bool = True, say=print) -> Switched:
     for top_range in ("1d", "3d", "1w", "1M"):
         for page in (1, 2):
             d = get(f"{API}/search?" + urllib.parse.urlencode({
-                "categories": "100", "purity": "100", "atleast": f"{size[0]}x{size[1]}", "ratios": "16x9,16x10",
-                "sorting": "toplist", "topRange": top_range, "page": page}), tries=2, timeout=30)
+                "q": SPOTLESS, "categories": "100", "purity": "100", "atleast": f"{size[0]}x{size[1]}",
+                "ratios": "16x9,16x10", "sorting": "toplist", "topRange": top_range, "page": page}), tries=2, timeout=30)
             if not d or not d.get("data"):
                 break
             for item in d["data"]:
                 if f"wallhaven-{item['id']}.jpg" in have:
                     continue
-                path = download(item, size, say=say)
+                path = download(f"wallhaven-{item['id']}", item["path"], size, say=say)
                 if path:
                     _remember_daily(path)
                     return apply(path, background)
@@ -838,18 +858,24 @@ def daily(background: bool = True, say=print) -> Switched:
 
 def add(ids: list[str], use: bool = False, replace: bool = False, background: bool = True, say=print,
         screen: int | None = None):
-    """Download Wallhaven pictures by id. Returns (how many were new, the last one's path or None)."""
+    """Download pictures by Wallhaven id or Alpha Coders address. Returns (how many were new, the last one's path
+    or None)."""
     size, n, last = target_size(), 0, None
     for wid in ids:
-        have = os.path.join(LIB, f"wallhaven-{wid}.jpg")
+        alpha = ALPHA_CODERS.fullmatch(wid)
+        name = f"alphacoders-{alpha[1]}" if alpha else f"wallhaven-{wid}"
+        have = os.path.join(LIB, name + ".jpg")
         if os.path.exists(have) and not replace:
             last = have
             continue
-        d = get(f"{API}/w/{urllib.parse.quote(wid)}", tries=3)
-        if d and d.get("data") and d["data"].get("purity") == "sfw":
-            p = download(d["data"], size, replace, say=say)
-            if p:
-                n, last = n + 1, p
+        url = wid if alpha else None
+        if not alpha:
+            d = get(f"{API}/w/{urllib.parse.quote(wid)}", tries=3)
+            if d and d.get("data") and d["data"].get("purity") == "sfw":
+                url = d["data"]["path"]
+        p = download(name, url, size, replace, say=say) if url else None
+        if p:
+            n, last = n + 1, p
     if use and last:
         last = apply(last, background, screen)
     return n, last
@@ -898,7 +924,7 @@ def run(argv: list[str], say=print, background: bool = True, complain=_complain)
         elif cmd == "info":
             path = os_path(argv[1]) if len(argv) > 1 else current()
             say(path)
-            say(wallhaven_page(path) or "your own picture (not from Wallhaven)")
+            say(photo_page(path) or "your own picture (not from Discover)")
         elif cmd == "current":
             say(current())
         elif cmd == "list":
@@ -947,7 +973,8 @@ def run(argv: list[str], say=print, background: bool = True, complain=_complain)
             if "--use" in argv and last:
                 say(last)
         elif cmd == "size":
-            say("%dx%d" % target_size())
+            own = largest_screen()
+            say("%dx%d" % target_size() + (" (largest screen %dx%d)" % own if own else ""))
         elif cmd == "fetch":
             n, words, args = 6, [], argv[1:]
             while args:

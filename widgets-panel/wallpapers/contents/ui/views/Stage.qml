@@ -40,7 +40,7 @@ FocusScope {
     function peek(p) {
         leave.stop()
         shown = p
-        hero.show(p.thumb, p.width, p.full, p.wid !== undefined, false)
+        hero.show(p.thumb, p.width, p.full, p.remote === true, false)
     }
     Timer { id: leave; interval: 420; onTriggered: { v.shown = null; v.rest(false) } }
     Connections {
@@ -151,7 +151,7 @@ FocusScope {
                 const next = layers.itemAt(newest)
                 next.z = ++order
                 next.enter(low, lowWidth, remote ? "" : high, instant)
-                // a Wallhaven original is megabytes: only for a picture the pointer stays on
+                // the large one is megabytes: only for a picture the pointer stays on
                 if (remote) { upgrade.layer = next; upgrade.url = high; upgrade.restart() }
             }
             function covered(layer) {
@@ -263,11 +263,7 @@ FocusScope {
             width: parent.width - 8
             height: 34
             currentKey: v.app && !v.app.discover.custom ? v.app.discover.query : ""
-            model: [["Mountains", "mountains"], ["Night sky", "night sky"], ["Forest", "forest"],
-                    ["Lakes", "lake"], ["Aurora", "aurora"], ["Ocean", "ocean"], ["Desert", "desert"],
-                    ["Snow", "snow"], ["Waterfalls", "waterfall"], ["Sunset", "sunset"],
-                    ["Clouds", "clouds"], ["Landscape", "landscape"], ["City lights", "city lights"],
-                    ["Minimal", "minimal"], ["Space", "space"]]
+            model: v.app ? v.app.discover.topics : []
             onPicked: chip => { search.text = ""; v.app.discover.load(chip[1], false) }
         }
     }

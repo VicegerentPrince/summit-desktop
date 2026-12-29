@@ -6,10 +6,10 @@
 
 The gallery and its three looks are not copied into this folder: they are taken from the Plasma widget
 (widgets-panel/wallpapers/contents/ui/{gallery,views}) every time, so a change made there reaches Windows at
-the next build. In the staged copy their imports change: org.kde.kirigami, org.kde.plasma.components and
-org.kde.plasma.extras become Summit.Kit, which provides the few types they use. Any other KDE import stops the
-build, because it would mean the gallery started using something Windows does not have yet. FOR_WINDOWS lists the
-few expressions that change with them.
+the next build. In the staged copy their imports change: org.kde.kirigami and org.kde.plasma.components become
+Summit.Kit, which provides the few types they use. Any other KDE import stops the build, because it would mean the
+gallery started using something Windows does not have yet. FOR_WINDOWS lists the few expressions that change with
+them.
 
 Plasma's own gallery/Popup.qml stays behind; summit_wallpapers/qml/Popup.qml is its Windows counterpart.
 Compiled shaders (.qsb) are committed next to their source, as the Plasma widget does; they hold the HLSL
@@ -31,7 +31,7 @@ OWN = HERE / "summit_wallpapers" / "qml"
 CACHE = HERE / "build" / "shader-cache"
 SKIP = {Path("gallery/Popup.qml")}
 
-KDE_IMPORT = re.compile(r"^import org\.kde\.(?:kirigami|plasma\.components|plasma\.extras)\b[^\n]*?\bas (\w+)[ \t]*$",
+KDE_IMPORT = re.compile(r"^import org\.kde\.(?:kirigami|plasma\.components)\b[^\n]*?\bas (\w+)[ \t]*$",
                         re.MULTILINE)
 ANY_KDE_IMPORT = re.compile(r"^import org\.kde\.", re.MULTILINE)
 FOR_WINDOWS = [

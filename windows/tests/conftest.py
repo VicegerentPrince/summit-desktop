@@ -7,6 +7,12 @@ WINDOWS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WINDOWS))
 
 
+def pytest_collection_modifyitems(items):
+    """test_qml_load goes first: once any QML engine has loaded QtQuick, PySide 6.12 cannot register the app's Backend
+    any more ('Cannot assign object of type "QQmlListModel" to list property "data"'). The app registers it first too."""
+    items.sort(key=lambda item: item.path.name != "test_qml_load.py")
+
+
 @pytest.fixture
 def lib(tmp_path, monkeypatch):
     """wall with its folders in a temporary place and Windows faked: what was "shown" is recorded instead."""

@@ -135,10 +135,8 @@ FocusScope {
         Label {
             level: 0.76
             px: 13
-            text: !v.app ? "" : v.tab === 0 ? v.app.files.count + " pictures"
-                : v.app.discover.failed ? "No connection"
-                : v.app.discover.loading && v.app.results.count === 0 ? "Loading…"
-                : v.app.discover.total.toLocaleString(Qt.locale("en_US"), "f", 0) + " pictures, 4K and up"
+            text: !v.app ? "" : v.tab === 0 ? v.app.files.count + (v.app.files.count === 1 ? " picture" : " pictures")
+                : v.app.discover.summary
         }
     }
 
@@ -196,11 +194,7 @@ FocusScope {
                 height: 34
                 opacity: Math.max(0, (bar.value - 0.5) * 2)
                 currentKey: v.app && !v.app.discover.custom ? v.app.discover.query : ""
-                model: [["Mountains", "mountains"], ["Night sky", "night sky"], ["Forest", "forest"],
-                        ["Lakes", "lake"], ["Aurora", "aurora"], ["Ocean", "ocean"], ["Desert", "desert"],
-                        ["Snow", "snow"], ["Waterfalls", "waterfall"], ["Sunset", "sunset"],
-                        ["Clouds", "clouds"], ["Landscape", "landscape"], ["City lights", "city lights"],
-                        ["Minimal", "minimal"], ["Space", "space"]]
+                model: v.app ? v.app.discover.topics : []
                 onPicked: chip => { search.text = ""; v.app.discover.load(chip[1], false) }
             }
         }

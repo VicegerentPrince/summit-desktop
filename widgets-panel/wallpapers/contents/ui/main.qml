@@ -2,8 +2,9 @@
     Wallpapers: a gallery in a panel popup, or a glass card on the desktop (card/Card.qml).
 
       Library ..... ~/Pictures/Wallpapers. Click a picture to use it (desktop and lock screen).
-      Discover .... top-rated pictures from Wallhaven, loaded as you scroll. Click one and it is
-                    downloaded at a size that suits your screens, added to the library and used.
+      Discover .... pictures from Wallhaven, by topic or search, loaded as you scroll; then from Alpha
+                    Coders, if you add your own key in the settings. Click one and it is downloaded at a
+                    size that suits your screens, added to the library and used.
 
       scroll on the panel icon ... next / previous without opening anything
       middle-click the icon ...... a random one
@@ -39,7 +40,7 @@ PlasmoidItem {
 
     property string current: ""
     property string previous: ""     // what was on before the last change, for Undo
-    property var busy: ({})          // Wallhaven ids being downloaded
+    property var busy: ({})          // pictures being downloaded, by the name they will have in the library
     property int tab: 0              // 0 library, 1 discover
     property bool open: false
     property string toastText: ""
@@ -50,6 +51,10 @@ PlasmoidItem {
     // cannot be asked: with a fractional scale it reports 2 for 1.9, so a 3840×2160 panel read as
     // 4042×2274 and every true 4K picture was filtered out.
     property size wanted: Qt.size(3840, 2160)
+    // ...and the largest screen itself, which can be smaller: Discover goes down to about that
+    property size screenSize: wanted
+
+    readonly property string alphaKey: (Plasmoid.configuration.alphaCodersKey || "").trim()
 
     readonly property alias files: filesModel
     readonly property alias results: discoverStore.results
@@ -106,14 +111,18 @@ PlasmoidItem {
             const ok = data["exit code"] === 0
             if (data["exit code"] === 3) root.tell("Previews and the accent need Python Pillow (python3-pillow)", false)
             if (tag.startsWith("get.")) {
-                const id = tag.slice(4)
-                const b = Object.assign({}, root.busy); delete b[id]; root.busy = b
+                const b = Object.assign({}, root.busy); delete b[tag.slice(4)]; root.busy = b
                 const last = out.split("\n").pop()
                 if (ok && last.startsWith("/")) root.changed(last)
                 else root.tell("Could not download that one", false)
             } else if (tag === "size") {
-                const m = out.match(/^(\d+)x(\d+)$/)
-                if (ok && m) root.wanted = Qt.size(Number(m[1]), Number(m[2]))
+                // "3840x2160 (largest screen 2560x1440)"; the second is missing when it could not be read
+                const s = (out.match(/\d+x\d+/g) || []).map(x => x.split("x").map(Number))
+                if (ok && s.length > 0) {
+                    root.wanted = Qt.size(s[0][0], s[0][1])
+                    const own = s.length > 1 ? s[1] : s[0]
+                    root.screenSize = Qt.size(own[0], own[1])
+                }
             } else if (tag === "accentstatus") {
                 const on = out === "on"
                 if (Plasmoid.configuration.matchAccent !== on) Plasmoid.configuration.matchAccent = on
@@ -157,10 +166,15 @@ PlasmoidItem {
         changed(path)
         run("set " + quote(path), "set")
     }
-    function get(id) {
-        if (busy[id]) return
-        const b = Object.assign({}, busy); b[id] = true; busy = b
-        run("add --use " + quote(id), "get." + id)
+    // FILE: its name in the library, without .jpg; ASK: what `wall add` needs to fetch it
+    function get(file, ask) {
+        if (busy[file]) return
+        const b = Object.assign({}, busy); b[file] = true; busy = b
+        run("add --use " + quote(ask), "get." + file)
+    }
+    function openSettings() {
+        open = false
+        Plasmoid.internalAction("configure").trigger()
     }
     function undo() {
         const back = previous
@@ -184,7 +198,8 @@ PlasmoidItem {
         run("current", "current"); run("size", "size")
         run("accent status", "accentstatus"); run("frost status", "froststatus")
     }
-    onOpenChanged: if (open) { run("current", "current"); run("thumbs", "thumbs") } else toastText = ""
+    // the screens are read again too: a 4K monitor may have been plugged in since
+    onOpenChanged: if (open) { run("current", "current"); run("size", "size"); run("thumbs", "thumbs") } else toastText = ""
 
     FolderListModel {
         id: filesModel
@@ -209,9 +224,9 @@ PlasmoidItem {
         for (let i = 0; i < thumbFiles.count; i++) set[thumbFiles.get(i, "fileBaseName")] = true
         return set
     }
-    function has(id) {   // is this Wallhaven picture already in the library?
+    function has(file) {   // is this picture already in the library?
         filesModel.count      // re-evaluate when the folder changes
-        return filesModel.indexOf(root.library + "/wallhaven-" + id + ".jpg") >= 0
+        return filesModel.indexOf(root.library + "/" + file + ".jpg") >= 0
     }
 
     Discover { id: discoverStore; app: root }

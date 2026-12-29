@@ -39,6 +39,7 @@ Item {
         anchors.centerIn: parent
         spacing: 7
         Kirigami.Icon {
+            visible: b.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
             width: 18; height: 18
             source: b.icon

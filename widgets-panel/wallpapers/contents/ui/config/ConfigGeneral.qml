@@ -9,9 +9,11 @@ KCM.SimpleKCM {
     property bool cfg_matchAccentDefault: false
     property alias cfg_frostOtherScreens: frost.checked
     property bool cfg_frostOtherScreensDefault: false
-    // on the Gallery page; Plasma hands every page every setting
+    // on the other pages; Plasma hands every page every setting
     property int cfg_galleryStyle
     property int cfg_galleryStyleDefault: 1
+    property string cfg_alphaCodersKey
+    property string cfg_alphaCodersKeyDefault: ""
 
     Kirigami.FormLayout {
         QQC2.CheckBox {

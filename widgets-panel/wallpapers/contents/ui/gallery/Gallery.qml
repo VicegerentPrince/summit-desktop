@@ -3,7 +3,7 @@ import QtQuick.Window
 import QtQuick.Templates as T
 import Qt.labs.folderlistmodel
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.components as PlasmaComponents
 
 // The pictures of one tab, as a grid or as a sideways strip. A ring marks the wallpaper in use and flies
 // to the new one when it changes, so the eye follows the switch.
@@ -43,7 +43,8 @@ Item {
     readonly property bool offline: mode === 1 && app.discover.failed
     readonly property string emptyTitle: mode === 0 ? "No wallpapers yet" : offline ? "Could not reach Wallhaven" : "Nothing found"
     readonly property string emptyHint: mode === 0 ? "Pick some in Discover, or drop pictures into ~/Pictures/Wallpapers."
-                                      : offline ? "The library still works offline." : "Try another topic or search."
+                                      : offline ? "The library still works offline." : app.discover.ending
+    readonly property string emptyRemedy: mode === 0 ? "" : app.discover.remedy     // the button under it
 
     readonly property int currentIndex: {
         const a = gallery.app
@@ -51,11 +52,9 @@ Item {
             a.files.count
             return a.current === "" ? -1 : a.files.indexOf("file://" + a.current)
         }
-        const name = a.current.replace(/^.*\/wallhaven-(.*)\.jpg$/, "$1")
-        a.results.count
-        if (name === a.current) return -1
+        const name = a.current.replace(/^.*\//, "").replace(/\.jpg$/, "")
         for (let i = 0; i < a.results.count; i++)
-            if (a.results.get(i).wid === name) return i
+            if (a.results.get(i).file === name) return i
         return -1
     }
 
@@ -88,13 +87,16 @@ Item {
     Component {
         id: discoverCard
         Thumb {
-            required property string wid
+            required property string file
+            required property string ask
             required property string thumb
-            required property string label
+            required property string spare
             required property string colour
             required property string full
-            required property string dims
             required property real bytes
+            required property int wide
+            required property int high
+            readonly property string label: wide >= 7680 ? "8K" : wide >= 5120 ? "5K" : wide >= 3840 ? "4K" : wide >= 2560 ? "1440p" : "1080p"
             width: grid.cellWidth - gallery.gap
             height: grid.cellHeight - gallery.gap
             radius: gallery.radius
@@ -104,12 +106,14 @@ Item {
             decodeWidth: 432
             marksLow: gallery.marksLow
             picture: thumb
+            fallback: spare      // Alpha Coders' small previews are WebP, which Qt reads only with an extra package
             tone: colour !== "" ? colour : Qt.rgba(1, 1, 1, 0.07)
             badge: label
-            inLibrary: gallery.app.has(wid)
-            isBusy: gallery.app.busy[wid] === true
-            onChosen: inLibrary ? gallery.app.use(gallery.app.libraryPath + "/wallhaven-" + wid + ".jpg") : gallery.app.get(wid)
-            onPeeked: gallery.peeked({ thumb: thumb, width: 432, full: full, size: bytes, label: label, dims: dims, wid: wid })
+            inLibrary: gallery.app.has(file)
+            isBusy: gallery.app.busy[file] === true
+            onChosen: inLibrary ? gallery.app.use(gallery.app.libraryPath + "/" + file + ".jpg") : gallery.app.get(file, ask)
+            onPeeked: gallery.peeked({ thumb: thumb, width: 432, full: full, size: bytes, label: label,
+                                        dims: wide + "x" + high, remote: true })
         }
     }
 
@@ -157,7 +161,7 @@ Item {
 
         onContentYChanged: { gallery.moved(contentY); gallery.nearEnd() }
         onContentXChanged: gallery.nearEnd()
-        onCountChanged: gallery.nearEnd()
+        onCountChanged: Qt.callLater(gallery.nearEnd)      // once the new pictures have their place
 
         // a sideways strip scrolls with the ordinary wheel too
         Spring { id: stripScroll; response: 0.34; onValueChanged: if (moving) grid.contentX = value }
@@ -205,19 +209,41 @@ Item {
             }
         }
 
+        // Under the last picture of Discover, or after it in a strip. More loads by itself; at the very end one line
+        // says so, and where to find more. Its size never changes: that would move the scroll position.
         footer: Item {
-            // a sideways strip puts this after its last picture: in the library, where it holds nothing,
-            // it must take no room
-            width: gallery.strip && gallery.mode === 0 ? 0 : grid.width
-            height: gallery.mode === 1 && !gallery.strip && gallery.app.results.count > 0 ? 64 : 0   // fixed: a changing footer would move the scroll position
-            GlassButton {
+            id: foot
+            readonly property bool used: gallery.mode === 1 && gallery.app.results.count > 0
+            width: !gallery.strip ? grid.width : used ? 300 : 0
+            height: gallery.strip ? grid.cellHeight - gallery.gap : used ? 64 : 0
+            PlasmaComponents.BusyIndicator {
                 anchors.centerIn: parent
-                scene: null
-                plain: true
-                visible: gallery.mode === 1 && gallery.app.discover.exhausted
-                text: gallery.app.discover.stage < gallery.app.discover.stages.length - 1 ? "Load more" : "Load more random picks"
-                icon: "view-more-symbolic"
-                onClicked: gallery.app.discover.widen()
+                width: 28; height: 28
+                visible: running
+                running: foot.used && gallery.app.discover.loading
+            }
+            Grid {
+                anchors.centerIn: parent
+                columns: gallery.strip ? 1 : 2
+                spacing: gallery.strip ? 8 : 14
+                horizontalItemAlignment: Grid.AlignHCenter
+                verticalItemAlignment: Grid.AlignVCenter
+                visible: foot.used && gallery.app.discover.ended
+                Label {
+                    width: gallery.strip ? foot.width - 40 : implicitWidth
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: gallery.strip ? Text.WordWrap : Text.NoWrap
+                    text: gallery.app.discover.ending
+                    level: 0.68
+                }
+                GlassButton {
+                    visible: text !== ""
+                    scene: null
+                    plain: true
+                    size: 34
+                    text: gallery.app.discover.remedy
+                    onClicked: gallery.app.discover.remedied()
+                }
             }
         }
 
@@ -292,19 +318,42 @@ Item {
             }
         }
 
-        PlasmaExtras.PlaceholderMessage {
+        // (drawn here, not Plasma's own message: that one is dark on a light colour scheme, and the gallery always is)
+        Column {
             parent: grid
             anchors.centerIn: parent
-            width: parent.width - Kirigami.Units.gridUnit * 4
+            spacing: 10
             visible: gallery.empty && !gallery.strip
-            iconName: gallery.offline ? "network-disconnect-symbolic" : "viewimage-symbolic"
-            text: gallery.emptyTitle
-            explanation: gallery.emptyHint
-            helpfulAction: Kirigami.Action {
-                enabled: gallery.offline
-                icon.name: "view-refresh"
-                text: "Try again"
-                onTriggered: gallery.app.discover.reload()
+            Kirigami.Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 44; height: 44
+                source: gallery.offline ? "network-disconnect-symbolic" : "viewimage-symbolic"
+                isMask: true
+                color: "white"
+                opacity: 0.55
+            }
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: gallery.emptyTitle
+                px: 18
+                font.weight: Font.DemiBold
+            }
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(implicitWidth, grid.width - 48)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: gallery.emptyHint
+                level: 0.68
+            }
+            GlassButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: text !== ""
+                scene: null
+                plain: true
+                size: 34
+                text: gallery.emptyRemedy
+                onClicked: gallery.app.discover.remedied()
             }
         }
         // a strip is too short for all that: one line, and the button still there
@@ -325,13 +374,12 @@ Item {
             }
             GlassButton {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: gallery.offline
+                visible: gallery.emptyRemedy !== ""
                 scene: null
                 plain: true
                 size: 34
-                icon: "view-refresh-symbolic"
-                text: "Try again"
-                onClicked: gallery.app.discover.reload()
+                text: gallery.emptyRemedy
+                onClicked: gallery.app.discover.remedied()
             }
         }
     }

@@ -206,7 +206,7 @@ class App(QObject):
         self._favourite.setEnabled(in_library)
         self._favourite.setChecked(wall.is_marked(self._menu_path, "favourites"))
         self._hide.setEnabled(in_library)
-        self._credit.setEnabled(bool(wall.wallhaven_page(self._menu_path)))
+        self._credit.setEnabled(bool(wall.photo_page(self._menu_path)))
 
     def _toggle_favourite(self, on: bool) -> None:
         self.backend.run(["fav", "on" if on else "off", self._menu_path], "mark")
@@ -217,7 +217,7 @@ class App(QObject):
         self.backend.run(["random"], "random")
 
     def _open_credit(self) -> None:
-        self.backend.openUrl(wall.wallhaven_page(self._menu_path))
+        self.backend.openUrl(wall.photo_page(self._menu_path))
 
     def _on_tray(self, reason) -> None:
         log.info("tray: %s (gallery open: %s, focus lost %.2f s ago)", reason, self._gallery_open,

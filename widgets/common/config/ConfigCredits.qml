@@ -7,7 +7,7 @@ import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
     readonly property bool glass: @GLASS@        // drawn with the Liquid Glass component
-    readonly property bool photos: @PHOTOS@      // shows photos from Wallhaven
+    readonly property bool photos: @PHOTOS@      // shows photos from Wallhaven and Alpha Coders
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -41,10 +41,11 @@ KCM.SimpleKCM {
             visible: photos
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Discover searches Wallhaven (safe-for-work General category only). Each photo belongs "
-                + "to its photographer; check the picture's page on Wallhaven before using it elsewhere."
+            text: "Discover searches Wallhaven and, with a key of your own, Alpha Coders. Each picture belongs "
+                + "to the person who made it; check its page there before using it elsewhere."
         }
         Kirigami.UrlButton { visible: photos; url: "https://wallhaven.cc" }
+        Kirigami.UrlButton { visible: photos; url: "https://alphacoders.com" }
 
         Kirigami.Separator { Layout.fillWidth: true }
         QQC2.Label {

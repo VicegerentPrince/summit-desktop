@@ -5,8 +5,9 @@
     the gallery and its three looks (taken from the Plasma widget at build time) run unchanged:
 
       Library ..... the Wallpapers folder in Pictures. Click a picture to use it (desktop and lock screen).
-      Discover .... top-rated pictures from Wallhaven, loaded as you scroll. Click one and it is downloaded at
-                    a size that suits your screens, added to the library and used.
+      Discover .... pictures from Wallhaven, by topic or search, loaded as you scroll; then from Alpha Coders,
+                    if you add your own key in Settings. Click one and it is downloaded at a size that suits
+                    your screens, added to the library and used.
 
     Plasma's panel icon is the tray icon here (app.py: click, scroll, middle-click), its popup is Popup.qml,
     and `wall` runs on worker threads in this process (Backend.run) rather than as a separate command.
@@ -28,7 +29,7 @@ Item {
 
     property string current: ""
     property string previous: ""     // what was on before the last change, for Undo
-    property var busy: ({})          // Wallhaven ids being downloaded
+    property var busy: ({})          // pictures being downloaded, by the name they will have in the library
     property int tab: 0              // 0 library, 1 discover
     property bool open: false
     property string toastText: ""
@@ -36,6 +37,11 @@ Item {
     readonly property int galleryStyle: Backend.galleryStyle
     // the resolution pictures are asked for: the largest screen in real pixels, never below 4K (`wall size`)
     property size wanted: Qt.size(3840, 2160)
+    // ...and the largest screen itself, which can be smaller: Discover goes down to about that
+    property size screenSize: wanted
+
+    readonly property string alphaKey: Backend.alphaCodersKey
+    function openSettings() { open = false; Backend.openSettings() }
 
     readonly property alias files: filesModel
     readonly property alias results: discoverStore.results
@@ -62,14 +68,18 @@ Item {
                 root.tell(code === 0 ? "Wallpaper changed on screen " + (Backend.targetScreen + 1)
                                      : (error !== "" ? error : "Could not download that one"), false)
             } else if (tag.startsWith("get.")) {
-                const id = tag.slice(4)
-                const b = Object.assign({}, root.busy); delete b[id]; root.busy = b
+                const b = Object.assign({}, root.busy); delete b[tag.slice(4)]; root.busy = b
                 const last = out.split("\n").pop()
                 if (code === 0 && last.startsWith("/")) root.changed(last)
                 else root.tell("Could not download that one", false)
             } else if (tag === "size") {
-                const m = out.match(/^(\d+)x(\d+)$/)
-                if (code === 0 && m) root.wanted = Qt.size(Number(m[1]), Number(m[2]))
+                // "3840x2160 (largest screen 2560x1440)"; the second is missing when it could not be read
+                const s = (out.match(/\d+x\d+/g) || []).map(x => x.split("x").map(Number))
+                if (code === 0 && s.length > 0) {
+                    root.wanted = Qt.size(s[0][0], s[0][1])
+                    const own = s.length > 1 ? s[1] : s[0]
+                    root.screenSize = Qt.size(own[0], own[1])
+                }
             } else if (tag === "thumbs" || tag === "accent" || tag === "lock" || tag === "mark" || tag === "starter") {
                 if (code !== 0 && error !== "") root.tell(error, false)
             } else if (code === 0 && out.length > 0) {
@@ -120,10 +130,11 @@ Item {
         changed(p)
         run(["set", p].concat(screenArgs()), "set")
     }
-    function get(id) {
-        if (busy[id]) return
-        const b = Object.assign({}, busy); b[id] = true; busy = b
-        run(["add", "--use", id].concat(screenArgs()), (otherScreen ? "getscreen." : "get.") + id)
+    // FILE: its name in the library, without .jpg; ASK: what `wall add` needs to fetch it
+    function get(file, ask) {
+        if (busy[file]) return
+        const b = Object.assign({}, busy); b[file] = true; busy = b
+        run(["add", "--use", ask].concat(screenArgs()), (otherScreen ? "getscreen." : "get.") + file)
     }
     function undo() {
         const back = previous
@@ -145,6 +156,7 @@ Item {
         Backend.noteGalleryOpen(open, filesModel.count)
         if (open) {
             run("current", "current")
+            run("size", "size")          // a 4K monitor may have been plugged in since
             run("thumbs", "thumbs")
             // nothing in the library yet: the first thing to see is something to pick
             if (filesModel.status === FolderListModel.Ready && filesModel.count === 0) tab = 1
@@ -180,9 +192,9 @@ Item {
         for (let i = 0; i < thumbFiles.count; i++) set[thumbFiles.get(i, "fileBaseName")] = true
         return set
     }
-    function has(id) {   // is this Wallhaven picture already in the library?
+    function has(file) {   // is this picture already in the library?
         filesModel.count      // re-evaluate when the folder changes
-        return filesModel.indexOf(root.library + "/wallhaven-" + id + ".jpg") >= 0
+        return filesModel.indexOf(root.library + "/" + file + ".jpg") >= 0
     }
 
     Discover { id: discoverStore; app: root }

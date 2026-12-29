@@ -3,10 +3,11 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Summit.Native
 import Summit.Kit as Kit
+import "gallery" as Gallery
 
 // Summit Wallpapers' settings, laid out like Windows 11's own Settings: cards with an icon, a title, one line of
-// plain explanation and the control on the right. It covers the Plasma widget's Gallery, General and Credits
-// pages, plus what Windows adds: the lock screen, the shortcut, motion, start-up and updates.
+// plain explanation and the control on the right. It covers the Plasma widget's Gallery, Discover, General and
+// Credits pages, plus what Windows adds: the lock screen, the shortcut, motion, start-up and updates.
 ApplicationWindow {
     id: settings
     title: "Summit Wallpapers settings"
@@ -277,6 +278,34 @@ ApplicationWindow {
                     }
                 }
 
+                // ---- Discover
+                Heading { text: "Discover" }
+                Card {
+                    glyph: "globe"
+                    title: "Alpha Coders"
+                    note: check.answer !== "" ? check.answer
+                          : "Looks for more once Wallhaven has shown everything. Needs a free key of your own, sent to Alpha Coders alone."
+                    Gallery.KeyCheck { id: check; key: Backend.alphaCodersKey }
+                    TextField {
+                        id: key
+                        width: 170
+                        placeholderText: "Paste your key"
+                        echoMode: activeFocus ? TextInput.Normal : TextInput.Password
+                        text: Backend.alphaCodersKey
+                        onEditingFinished: if (text.trim() !== Backend.alphaCodersKey) Backend.setAlphaCodersKey(text)
+                    }
+                    Button {
+                        width: 90
+                        text: key.text.trim() === "" ? "Get a key" : "Check"
+                        enabled: !check.busy
+                        onClicked: {
+                            if (key.text.trim() === "") { Backend.openUrl(check.home); return }
+                            Backend.setAlphaCodersKey(key.text)
+                            check.ask()
+                        }
+                    }
+                }
+
                 // ---- the wallpaper
                 Heading { text: "Wallpaper" }
                 Card {
@@ -465,7 +494,7 @@ ApplicationWindow {
                     glyph: "info"
                     title: "Credits"
                     note: "Glass after Liquid Glass by Jack Faith (GPL-3.0). Icons: Fluent UI System Icons by Microsoft (MIT). "
-                        + "Discover searches Wallhaven, safe-for-work pictures only; each photo belongs to its author. Licence: GPL-3.0."
+                        + "Discover searches Wallhaven and, with your key, Alpha Coders, safe-for-work pictures only; each belongs to its author. Licence: GPL-3.0."
                 }
             }
         }
