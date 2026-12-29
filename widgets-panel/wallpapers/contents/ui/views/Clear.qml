@@ -133,6 +133,8 @@ FocusScope {
             visible: opacity > 0.01 && v.app !== null
             app: v.app
             mode: 0
+            scene: v.desk
+            frost: 1
             insetLeft: 4; insetRight: 4; insetTop: 4; insetBottom: 18
             gap: 12
             radius: 14

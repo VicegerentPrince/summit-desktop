@@ -39,15 +39,22 @@ Item {
                   : grid.contentY + grid.height > grid.contentHeight - 2 * grid.cellHeight) app.discover.more()
     }
 
-    // ---- pictures still to come: while any of them has its place in view, a wall of glass stands behind the grid
+    // ---- pictures still to come: while any of them has its place in view, a wall of glass stands behind the grid. In the
+    // library that is only the first time, while there are no thumbnails and every picture is read in full
     readonly property int perLine: strip ? 1 : columns
     readonly property int firstLine: Math.floor(strip ? grid.contentX / grid.cellWidth : grid.contentY / grid.cellHeight)
     readonly property int lastLine: Math.floor(strip ? (grid.contentX + grid.width) / grid.cellWidth : (grid.contentY + grid.height) / grid.cellHeight)
     readonly property bool loading: mode === 1 && app.discover.loading
+    readonly property int total: mode === 0 ? app.files.count : app.results.count
     property int awaited: 0                // tiles in view whose picture is not there yet
-    readonly property bool waiting: awaited > 0 || loading && Math.floor(app.results.count / perLine) <= lastLine
+    readonly property bool waiting: awaited > 0 || loading && Math.floor(total / perLine) <= lastLine
+    // the pictures of the library's first time are large: those in view come before the rows around them
+    property bool viewOnly: false
+    function viewFirst() { viewOnly = awaited > 0 }
+    function inView(index) { const line = Math.floor(index / perLine); return line >= firstLine && line <= lastLine }
+    function count(tile, is) { if (is !== tile.counted) { tile.counted = is; awaited += is ? 1 : -1 } }
     onWaitingChanged: if (waiting) { calm.stop(); panes.shown = true } else calm.restart()
-    onAwaitedChanged: panes.wake()
+    onAwaitedChanged: { panes.wake(); if (mode === 0) Qt.callLater(viewFirst) }
     onLoadingChanged: panes.wake()
     Timer { id: calm; interval: 160; onTriggered: panes.shown = false }        // the next ones may follow at once
     property point leftAt: Qt.point(0, 0)  // how far down the last search was left
@@ -103,6 +110,13 @@ Item {
             required property string fileBaseName
             required property url fileUrl
             required property real fileSize
+            property bool slow: false      // it had no thumbnail when it got its place
+            readonly property bool awaited: slow && !arrived && gallery.inView(index)
+            property bool counted: false
+            onAwaitedChanged: gallery.count(this, awaited)
+            Component.onCompleted: slow = !gallery.app.thumbSet[fileBaseName]
+            Component.onDestruction: gallery.count(this, false)
+            onGlass: slow && panes.source !== null
             width: grid.cellWidth - gallery.gap
             height: grid.cellHeight - gallery.gap
             radius: gallery.radius
@@ -131,13 +145,11 @@ Item {
             required property int wide
             required property int high
             required property int index
-            readonly property int line: Math.floor(index / gallery.perLine)
-            readonly property bool awaited: !arrived && line >= gallery.firstLine && line <= gallery.lastLine
+            readonly property bool awaited: !arrived && gallery.inView(index)
             property bool counted: false
-            function count(is) { if (is !== counted) { counted = is; gallery.awaited += is ? 1 : -1 } }
-            onAwaitedChanged: count(awaited)
-            Component.onCompleted: count(awaited)
-            Component.onDestruction: count(false)
+            onAwaitedChanged: gallery.count(this, awaited)
+            Component.onCompleted: gallery.count(this, awaited)
+            Component.onDestruction: gallery.count(this, false)
             readonly property string label: wide >= 7680 ? "8K" : wide >= 5120 ? "5K" : wide >= 3840 ? "4K" : wide >= 2560 ? "1440p" : "1080p"
             width: grid.cellWidth - gallery.gap
             height: grid.cellHeight - gallery.gap
@@ -198,7 +210,7 @@ Item {
         keyNavigationEnabled: true
         highlightFollowsCurrentItem: false
         currentIndex: -1
-        cacheBuffer: gallery.strip ? cellWidth * 6 : cellHeight * 3
+        cacheBuffer: gallery.viewOnly ? 0 : gallery.strip ? cellWidth * 6 : cellHeight * 3
         Keys.onReturnPressed: if (currentItem) currentItem.chosen()
         Keys.onEnterPressed: if (currentItem) currentItem.chosen()
 
@@ -210,7 +222,7 @@ Item {
         // its beginning again
         remove: Transition {
             id: leaving
-            enabled: panes.source !== null && !panes.still
+            enabled: gallery.mode === 1 && panes.source !== null && !panes.still
             PropertyAction { property: "x"; value: leaving.ViewTransition.item ? leaving.ViewTransition.item.x - gallery.leftAt.x : 0 }
             PropertyAction { property: "y"; value: leaving.ViewTransition.item ? leaving.ViewTransition.item.y - gallery.leftAt.y : 0 }
             NumberAnimation { property: "opacity"; to: 0; duration: 240 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutQuad }
@@ -360,8 +372,8 @@ Item {
             veil: gallery.veil
             frost: gallery.frost
             columns: gallery.strip ? 1e6 : gallery.columns
-            count: !gallery.loading ? gallery.app.results.count : gallery.app.results.count === 0 ? 1e6
-                 : gallery.strip ? gallery.app.results.count + 2 : (Math.ceil(gallery.app.results.count / gallery.columns) + 1) * gallery.columns
+            count: !gallery.loading ? gallery.total : gallery.total === 0 ? 1e6
+                 : gallery.strip ? gallery.total + 2 : (Math.ceil(gallery.total / gallery.columns) + 1) * gallery.columns
         }
 
         // (drawn here, not Plasma's own message: that one is dark on a light colour scheme, and the gallery always is)

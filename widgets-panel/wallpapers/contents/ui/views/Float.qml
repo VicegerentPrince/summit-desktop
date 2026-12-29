@@ -69,6 +69,8 @@ FocusScope {
             visible: opacity > 0.01 && v.app !== null
             app: v.app
             mode: 0
+            scene: v.desk
+            veil: -0.3
             columns: 3
             gap: 3
             radius: 4

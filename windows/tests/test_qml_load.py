@@ -4,6 +4,7 @@ Windows shims (Summit.Kit) do not provide yet."""
 import ctypes
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -61,6 +62,38 @@ def _create(engine, path: Path, properties: dict | None = None, parent=None) -> 
             obj.setParentItem(parent)
     _alive.extend((component, obj))
     return obj
+
+
+@contextmanager
+def _library(gallery, pictures: Path, thumbs: Path, names: list[str]):
+    """The library holds these pictures for a while, and those of them that are in THUMBS have a thumbnail."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+
+    def js(code):
+        run = QQmlExpression(engine.contextForObject(root), root, code)
+        value = run.evaluate()[0]
+        assert not run.hasError(), run.error().toString()
+        return value
+    image = QImage(64, 36, QImage.Format_RGB32)
+    image.fill(QColor("teal"))
+    pictures.mkdir(parents=True, exist_ok=True)
+    thumbs.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        assert image.save(str(pictures / name))
+    there = len(list(thumbs.iterdir()))
+    try:
+        js(f"filesModel.folder = '{pictures.as_uri()}'; thumbFiles.folder = '{thumbs.as_uri()}'")
+        end = time.monotonic() + 5
+        while (js("files.count"), js("thumbFiles.count")) != (len(names), there) or \
+                not js("files.get(0, 'filePath')").startswith(pictures.as_posix() + "/"):
+            assert time.monotonic() < end
+            app.processEvents()
+        yield
+    finally:
+        app.sendPostedEvents(None, QEvent.DeferredDelete)                # first what shows them
+        js("filesModel.folder = Qt.binding(() => root.loaded ? Backend.libraryModel : Backend.ownFolder);"
+           " thumbFiles.folder = Qt.binding(() => root.loaded ? Backend.thumbsModel : Backend.ownFolder); root.current = ''")
 
 
 def test_main_loads(gallery):
@@ -197,55 +230,82 @@ def test_the_gallery_opens_at_the_wallpaper_in_use(gallery, tmp_path, view):
     """...although Plasma says only a moment later which one that is. After that moment nothing moves by itself."""
     app, engine, qml, backend, messages = gallery
     root = engine.rootObjects()[0]
-    image = QImage(64, 36, QImage.Format_RGB32)
-    image.fill(QColor("teal"))
-    for n in range(40):
-        assert image.save(str(tmp_path / f"{n}.png"))
     source = QQuickItem(root)
     _alive.append(source)
-    look = None
-
-    def js(code, of=None):                    # with the ids inside that look
-        run = QQmlExpression(engine.contextForObject(of or look.childItems()[0]), of or look, code)
-        value = run.evaluate()[0]
-        assert not run.hasError(), run.error().toString()
-        return value
-
-    def use(n):
-        js(f"app.current = app.urlPath(app.files.get({n}, 'filePath'))")
-        for _ in range(3):
-            app.processEvents()
-        assert js("library.currentIndex") == n
-
-    def in_view(n):
-        return js("library.firstLine") <= js(f"Math.floor({n} / library.perLine)") <= js("library.lastLine")
-    try:
-        js(f"filesModel.folder = '{tmp_path.as_uri()}'", root)
-        end = time.monotonic() + 5
-        while js("files.count", root) != 40 or not js("files.get(0, 'filePath')", root).startswith(tmp_path.as_posix() + "/"):
-            assert time.monotonic() < end
-            app.processEvents()
-        desk = _create(engine, qml / "gallery" / "Scene.qml", {"sourceItem": source}, parent=root)
+    desk = _create(engine, qml / "gallery" / "Scene.qml", {"sourceItem": source}, parent=root)
+    with _library(gallery, tmp_path / "pictures", tmp_path / "thumbs", [f"{n}.png" for n in range(40)]):
         look = _create(engine, qml / "views" / f"{view}.qml", {"app": root, "desk": desk, "width": 900, "height": 600}, parent=root)
-        use(0)
-        js("v.opened()")
-        assert in_view(0) and not in_view(39)
-        use(39)
-        assert in_view(39) and not in_view(0)
-        assert view != "Float" or not js("v.scrolledDown")               # its labels leave when somebody scrolls
-        inside = js("library").childItems()[0]                           # and with the ids inside Gallery.qml
-        end = time.monotonic() + 5
-        while js("opening.running", inside):
-            assert time.monotonic() < end
-            app.processEvents()
-        use(0)
-        assert in_view(39) and not in_view(0)
-    finally:
-        if look is not None:
-            look.deleteLater()                # before its pictures go
-            app.sendPostedEvents(None, QEvent.DeferredDelete)
-        js("filesModel.folder = Qt.binding(() => root.loaded ? Backend.libraryModel : Backend.ownFolder); root.current = ''", root)
+
+        def js(code, of=look.childItems()[0]):                           # with the ids inside that look
+            run = QQmlExpression(engine.contextForObject(of), of, code)
+            value = run.evaluate()[0]
+            assert not run.hasError(), run.error().toString()
+            return value
+
+        def use(n):
+            js(f"app.current = app.urlPath(app.files.get({n}, 'filePath'))")
+            for _ in range(3):
+                app.processEvents()
+            assert js("library.currentIndex") == n
+
+        def in_view(n):
+            return js("library.firstLine") <= js(f"Math.floor({n} / library.perLine)") <= js("library.lastLine")
+        try:
+            use(0)
+            js("v.opened()")
+            assert in_view(0) and not in_view(39)
+            use(39)
+            assert in_view(39) and not in_view(0)
+            assert view != "Float" or not js("v.scrolledDown")           # its labels leave when somebody scrolls
+            inside = js("library").childItems()[0]                       # and with the ids inside Gallery.qml
+            end = time.monotonic() + 5
+            while js("opening.running", inside):
+                assert time.monotonic() < end
+                app.processEvents()
+            use(0)
+            assert in_view(39) and not in_view(0)
+        finally:
+            look.deleteLater()
     assert messages == []
+
+
+@pytest.mark.parametrize("before", [False, True], ids=["first time", "with thumbnails"])
+def test_the_library_stands_on_glass_the_first_time(gallery, tmp_path, before):
+    """Every picture is read in full then, which takes a while. Later the thumbnails are there at once: no glass."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    names = [f"{n}.png" for n in range(30)]
+    if before:
+        image = QImage(64, 36, QImage.Format_RGB32)
+        image.fill(QColor("teal"))
+        (tmp_path / "thumbs").mkdir()
+        assert all(image.save(str(tmp_path / "thumbs" / name.replace(".png", ".jpg"))) for name in names)
+    source = QQuickItem(root)
+    _alive.append(source)
+    desk = _create(engine, qml / "gallery" / "Scene.qml", {"sourceItem": source}, parent=root)
+    with _library(gallery, tmp_path / "pictures", tmp_path / "thumbs", names):
+        wall = _create(engine, qml / "gallery" / "Gallery.qml",
+                       {"app": root, "mode": 0, "columns": 3, "scene": desk, "width": 800, "height": 600}, parent=root)
+
+        def js(code):                         # with the ids inside Gallery.qml
+            run = QQmlExpression(engine.contextForObject(wall.childItems()[0]), wall, code)
+            value = run.evaluate()[0]
+            assert not run.hasError(), run.error().toString()
+            return value
+        try:
+            js("grid.forceLayout()")
+            assert js("panes.shown") is not before
+            app.processEvents()
+            assert (js("grid.cacheBuffer") == 0) is not before           # what is in view comes first
+            end = time.monotonic() + 5
+            while js("awaited > 0 || panes.shown || !grid.itemAtIndex(0).arrived"):
+                assert time.monotonic() < end and not (before and js("panes.shown"))
+                app.processEvents()
+            assert js("grid.cacheBuffer") > 0
+        finally:
+            wall.deleteLater()
+    assert [m for m in messages if "Cannot open" not in m] == []
+    messages.clear()                          # the thumbnails are not where the app keeps its own: it took the pictures
 
 
 def test_the_gallery_learns_how_large_each_picture_is(gallery):

@@ -328,6 +328,7 @@ FocusScope {
                 visible: opacity > 0.01 && v.app !== null
                 app: v.app
                 mode: 0
+                scene: scene
                 strip: true
                 stripCellWidth: 176
                 gap: 10
