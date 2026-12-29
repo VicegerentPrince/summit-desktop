@@ -4,6 +4,7 @@ import org.kde.plasma.components as PlasmaComponents
 
 // One picture. It answers the press on the way down, lifts under the pointer, and fades in only if it
 // really had to load: pictures that come straight from memory just appear, so scrolling never flickers.
+// Where there is a pane of glass behind it (see Panes.qml), that shows until the picture is there.
 Item {
     id: t
     property url picture
@@ -13,6 +14,7 @@ Item {
     property bool inLibrary: false
     property bool isBusy: false
     property bool isFocus: false
+    property bool onGlass: false
     property string badge: ""
     property bool marksLow: false          // the corner marks sit low, for when controls float over the top
     // Where the corner marks are drawn. Under refracting glass they go to a layer above it, so the rim
@@ -26,6 +28,7 @@ Item {
 
     readonly property alias hovered: hit.containsMouse
     readonly property double born: Date.now()
+    property bool arrived: picture == "" && fallback == ""      // all of it is there, or it never will be
 
     z: hit.containsMouse ? 3 : 1
     onHoveredChanged: if (hovered) peeked()
@@ -40,7 +43,7 @@ Item {
             anchors.fill: parent
             radius: t.radius
             color: t.tone
-            opacity: image.opacity < 1 ? 1 : 0
+            opacity: image.opacity < 1 && (t.arrived || !t.onGlass) ? 1 : 0
         }
         Kirigami.ShadowedImage {
             id: image
@@ -50,7 +53,7 @@ Item {
             asynchronous: true
             sourceSize.width: t.decodeWidth
             sourceSize.height: Math.round(t.decodeWidth * 9 / 16)
-            source: t.picture
+            source: t.picture != "" ? t.picture : t.fallback
             color: "transparent"
             opacity: 0
             shadow.size: hit.containsMouse ? 22 : 6
@@ -61,11 +64,16 @@ Item {
 
             Behavior on opacity {
                 enabled: Date.now() - t.born > 70
-                NumberAnimation { duration: 260 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutCubic }
+                NumberAnimation {
+                    id: fade
+                    duration: (t.onGlass ? 420 : 260) * Kirigami.Units.longDuration / 200
+                    easing.type: Easing.OutCubic
+                    onRunningChanged: if (!running) t.arrived = true
+                }
             }
             onStatusChanged: {
-                if (status === Image.Ready) opacity = t.isBusy ? 0.55 : 1
-                else if (status === Image.Error && t.fallback != "" && source != t.fallback) source = t.fallback
+                if (status === Image.Ready) { opacity = t.isBusy ? 0.55 : 1; if (!fade.running) t.arrived = true }
+                else if (status === Image.Error) { if (t.fallback != "" && source != t.fallback) source = t.fallback; else t.arrived = true }
             }
         }
         Connections {

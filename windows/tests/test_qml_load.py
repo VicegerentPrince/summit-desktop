@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMetaObject, QObject, QUrl, Slot, qInstallMessageHandler
+from PySide6.QtCore import QEvent, QMetaObject, QObject, QUrl, Slot, qInstallMessageHandler
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem
@@ -116,6 +116,56 @@ def test_every_topic_has_a_place_of_its_own(gallery, width, upwards):
         topics.setProperty("currentKey", key)
         assert js("slide.target") <= chip["at"] and chip["at"] + chip["own"] <= js("slide.target + shownWidth"), label
     assert messages == []
+
+
+def test_the_wall_of_glass_goes_once_no_picture_is_awaited(gallery, tmp_path):
+    """It stands where pictures are still to come. One of these cannot be read and one has no address at all: they are
+    not waited for either. And pictures thrown away before they came are not waited for any longer."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    image = QImage(64, 36, QImage.Format_RGB32)
+    image.fill(QColor("teal"))
+    assert image.save(str(tmp_path / "there.png"))
+    addresses = [(tmp_path / name).as_uri() if name else "" for name in ["there.png"] * 6 + ["gone.png", ""]]
+    source = QQuickItem(root)
+    _alive.append(source)
+    desk = _create(engine, qml / "gallery" / "Scene.qml", {"sourceItem": source}, parent=root)
+    wall = _create(engine, qml / "gallery" / "Gallery.qml",
+                   {"app": root, "mode": 1, "scene": desk, "width": 800, "height": 600}, parent=root)
+
+    def js(code):                             # with the ids inside Gallery.qml
+        run = QQmlExpression(engine.contextForObject(wall.childItems()[0]), wall, code)
+        value = run.evaluate()[0]
+        assert not run.hasError(), run.error().toString()
+        return value
+
+    def add(thumbs):
+        js("; ".join("app.results.append({ file: '%d', ask: '', from: '', thumb: '%s', spare: '', full: '', wide: 3840, high: 2160,"
+                     " bytes: 1, colour: '' })" % (n, thumb) for n, thumb in enumerate(thumbs)) + "; grid.forceLayout()")
+
+    def until(condition):
+        end = time.monotonic() + 5
+        while not js(condition):
+            assert time.monotonic() < end, f"still not {condition}: {js('awaited')} awaited"
+            app.processEvents()
+            app.sendPostedEvents(None, QEvent.DeferredDelete)
+            time.sleep(0.005)
+    try:
+        assert not js("panes.shown")
+        js("app.discover.loading = true")
+        assert js("panes.shown")              # nothing there yet, and more on its way
+        add(addresses)
+        js("app.discover.loading = false")
+        assert js("awaited") >= 6 and js("panes.shown")
+        until("awaited === 0 && !panes.shown")
+        js("app.results.clear(); grid.forceLayout()")
+        add(addresses)
+        js("app.results.clear(); grid.forceLayout()")
+        until("awaited === 0 && !panes.shown")
+    finally:
+        js("app.discover.loading = false; app.results.clear()")
+    assert [m for m in messages if "gone.png" not in m] == []
+    messages.clear()                          # Qt said that it could not open that one
 
 
 def test_a_look_leaves_nothing_running_behind(gallery):

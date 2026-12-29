@@ -3,7 +3,6 @@ import QtQuick.Window
 import QtQuick.Templates as T
 import Qt.labs.folderlistmodel
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.components as PlasmaComponents
 
 // The pictures of one tab, as a grid or as a sideways strip. A ring marks the wallpaper in use and flies
 // to the new one when it changes, so the eye follows the switch.
@@ -21,6 +20,9 @@ Item {
     property bool strip: false             // one sideways row: columns is ignored
     property bool marksLow: false          // corner marks at the bottom: controls float over the top row
     property Item markLayer: null          // draw the corner marks here instead: above refracting glass
+    property Item scene: null              // the Scene behind the gallery, for the glass where pictures are still to come
+    property real veil: 0.07               // how much that glass brightens it, or darkens it below 0
+    property real frost: 2                 // and how much it blurs it
     property real stripCellWidth: 170
     property real lift: 1.035
     // only what the screen can show, up to the size of a thumbnail
@@ -35,6 +37,26 @@ Item {
         if (mode !== 1) return
         if (strip ? grid.contentX + grid.width > grid.contentWidth - 6 * grid.cellWidth
                   : grid.contentY + grid.height > grid.contentHeight - 2 * grid.cellHeight) app.discover.more()
+    }
+
+    // ---- pictures still to come: while any of them has its place in view, a wall of glass stands behind the grid
+    readonly property int perLine: strip ? 1 : columns
+    readonly property int firstLine: Math.floor(strip ? grid.contentX / grid.cellWidth : grid.contentY / grid.cellHeight)
+    readonly property int lastLine: Math.floor(strip ? (grid.contentX + grid.width) / grid.cellWidth : (grid.contentY + grid.height) / grid.cellHeight)
+    readonly property bool loading: mode === 1 && app.discover.loading
+    property int awaited: 0                // tiles in view whose picture is not there yet
+    readonly property bool waiting: awaited > 0 || loading && Math.floor(app.results.count / perLine) <= lastLine
+    onWaitingChanged: if (waiting) { calm.stop(); panes.shown = true } else calm.restart()
+    onAwaitedChanged: panes.wake()
+    onLoadingChanged: panes.wake()
+    Timer { id: calm; interval: 160; onTriggered: panes.shown = false }        // the next ones may follow at once
+    property point leftAt: Qt.point(0, 0)  // how far down the last search was left
+    Connections {
+        target: gallery.mode === 1 ? gallery.app.discover : null
+        function onRunChanged() {              // a new search begins; its pictures are still there
+            gallery.leftAt = Qt.point(grid.contentX + grid.leftMargin, grid.contentY + grid.topMargin)
+            if (gallery.app.results.count === 0) panes.comeUp()
+        }
     }
 
     // nothing to show, and why
@@ -96,11 +118,20 @@ Item {
             required property real bytes
             required property int wide
             required property int high
+            required property int index
+            readonly property int line: Math.floor(index / gallery.perLine)
+            readonly property bool awaited: !arrived && line >= gallery.firstLine && line <= gallery.lastLine
+            property bool counted: false
+            function count(is) { if (is !== counted) { counted = is; gallery.awaited += is ? 1 : -1 } }
+            onAwaitedChanged: count(awaited)
+            Component.onCompleted: count(awaited)
+            Component.onDestruction: count(false)
             readonly property string label: wide >= 7680 ? "8K" : wide >= 5120 ? "5K" : wide >= 3840 ? "4K" : wide >= 2560 ? "1440p" : "1080p"
             width: grid.cellWidth - gallery.gap
             height: grid.cellHeight - gallery.gap
             radius: gallery.radius
             lift: gallery.lift
+            onGlass: panes.source !== null
             markLayer: gallery.markLayer ? marks : null
             markOrigin: Qt.point(grid.x + grid.contentItem.x, grid.y + grid.contentItem.y)
             decodeWidth: 432
@@ -163,6 +194,16 @@ Item {
         onContentXChanged: gallery.nearEnd()
         onCountChanged: Qt.callLater(gallery.nearEnd)      // once the new pictures have their place
 
+        // a new search: the pictures dissolve into the glass behind them, where they are, although the list starts at
+        // its beginning again
+        remove: Transition {
+            id: leaving
+            enabled: panes.source !== null && !panes.still
+            PropertyAction { property: "x"; value: leaving.ViewTransition.item ? leaving.ViewTransition.item.x - gallery.leftAt.x : 0 }
+            PropertyAction { property: "y"; value: leaving.ViewTransition.item ? leaving.ViewTransition.item.y - gallery.leftAt.y : 0 }
+            NumberAnimation { property: "opacity"; to: 0; duration: 240 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutQuad }
+        }
+
         // a sideways strip scrolls with the ordinary wheel too
         Spring { id: stripScroll; response: 0.34; onValueChanged: if (moving) grid.contentX = value }
         WheelHandler {
@@ -210,18 +251,13 @@ Item {
         }
 
         // Under the last picture of Discover, or after it in a strip. More loads by itself; at the very end one line
-        // says so, and where to find more. Its size never changes: that would move the scroll position.
+        // says so, and where to find more. Its size never changes: that would move the scroll position, and the pictures
+        // of the last search could not dissolve where they are.
         footer: Item {
             id: foot
             readonly property bool used: gallery.mode === 1 && gallery.app.results.count > 0
-            width: !gallery.strip ? grid.width : used ? 300 : 0
-            height: gallery.strip ? grid.cellHeight - gallery.gap : used ? 64 : 0
-            PlasmaComponents.BusyIndicator {
-                anchors.centerIn: parent
-                width: 28; height: 28
-                visible: running
-                running: foot.used && gallery.app.discover.loading
-            }
+            width: !gallery.strip ? grid.width : gallery.mode === 1 ? 300 : 0
+            height: gallery.strip ? grid.cellHeight - gallery.gap : gallery.mode === 1 ? 64 : 0
             Grid {
                 anchors.centerIn: parent
                 columns: gallery.strip ? 1 : 2
@@ -298,24 +334,22 @@ Item {
             }
         }
 
-        // ---- first page of a search: quiet tiles instead of an empty box
-        Grid {
+        // ---- the wall of glass: the whole view for a new search, and one more line than there are while more loads
+        Panes {
+            id: panes
             parent: grid
-            visible: gallery.mode === 1 && gallery.app.results.count === 0 && gallery.app.discover.loading
-            x: gallery.insetLeft
-            y: gallery.insetTop
-            columns: gallery.strip ? 8 : gallery.columns
-            rows: gallery.strip ? 1 : 4
-            spacing: gallery.gap
-            Repeater {
-                model: gallery.strip ? 8 : gallery.columns * 4
-                Rectangle {
-                    width: grid.cellWidth - gallery.gap
-                    height: grid.cellHeight - gallery.gap
-                    radius: gallery.radius
-                    color: Qt.rgba(1, 1, 1, 0.06)
-                }
-            }
+            z: -1
+            anchors.fill: parent
+            source: gallery.scene
+            origin: Qt.point(grid.contentItem.x, grid.contentItem.y)
+            cell: Qt.size(grid.cellWidth, grid.cellHeight)
+            pane: Qt.size(grid.cellWidth - gallery.gap, grid.cellHeight - gallery.gap)
+            radius: gallery.radius
+            veil: gallery.veil
+            frost: gallery.frost
+            columns: gallery.strip ? 1e6 : gallery.columns
+            count: !gallery.loading ? gallery.app.results.count : gallery.app.results.count === 0 ? 1e6
+                 : gallery.strip ? gallery.app.results.count + 2 : (Math.ceil(gallery.app.results.count / gallery.columns) + 1) * gallery.columns
         }
 
         // (drawn here, not Plasma's own message: that one is dark on a light colour scheme, and the gallery always is)
