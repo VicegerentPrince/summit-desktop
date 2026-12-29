@@ -109,10 +109,10 @@ public static class Desktop {
         if (answer != 0) throw new Exception("Windows does not say where the icon is: 0x" + answer.ToString("x"));
         return r;
     }
-    // rests the pointer on a spot, then turns the wheel by one notch, clicks, double-clicks or right-clicks there
-    public static void Mouse(double x, double y, string what) {
-        SetCursorPos((int)x, (int)y);
-        Thread.Sleep(1500);
+    // rests the pointer on a spot
+    public static void Point(double x, double y) { SetCursorPos((int)x, (int)y); Thread.Sleep(1500); }
+    // and there turns the wheel by one notch, clicks, double-clicks or right-clicks
+    public static void Mouse(string what) {
         if (what == "wheel") { mouse_event(0x0800, 0, 0, -120, UIntPtr.Zero); return; }
         uint down = what == "right click" ? 8u : 2u;
         for (int i = 0; i < (what == "double click" ? 2 : 1); i++) {
@@ -187,7 +187,8 @@ foreach ($icon in Get-ChildItem "HKCU:\Control Panel\NotifyIconSettings" -ErrorA
 }
 Start-Sleep 3
 Check "Scrolling on its icon changes the wallpaper" {
-    $was = Wall current; $r = [Desktop]::TrayIcon(); [Desktop]::Mouse(($r.Left + $r.Right) / 2, ($r.Top + $r.Bottom) / 2, "wheel")
+    $was = Wall current; $r = [Desktop]::TrayIcon()
+    [Desktop]::Point(($r.Left + $r.Right) / 2, ($r.Top + $r.Bottom) / 2); [Desktop]::Mouse("wheel")
     Start-Sleep 4; (Wall current) -ne $was } 30
 
 # ---- its button on the taskbar. Windows 11 lets an app ask for one; Windows Server refuses, so there nothing is offered
@@ -198,30 +199,45 @@ function Top($by, [string]$is) { $UI::RootElement.FindFirst("Children", (New-Obj
 function Offer { $gallery = Top $UI::NameProperty "Summit Wallpapers"; if ($gallery) { Find $gallery $UI::NameProperty "Pin Summit to the taskbar" } }
 function Button { Find (Top $UI::ClassNameProperty "Shell_TrayWnd") $UI::AutomationIdProperty "Appid: $($app.PackageFamilyName)!SummitWallpapers" }
 function Use($element, [string]$what) {
-    if (-not $element) { return }                              # the checks after this say what is missing
-    $r = $element.Current.BoundingRectangle; [Desktop]::Mouse($r.X + $r.Width / 2, $r.Y + $r.Height / 2, $what); Start-Sleep 4
+    if (-not $element) { return }                              # the check it is for says that it is missing
+    do {                                                       # buttons move when another app opens, on this machine at any time
+        $r = $element.Current.BoundingRectangle; [Desktop]::Point($r.X + $r.Width / 2, $r.Y + $r.Height / 2)
+    } while ($element.Current.BoundingRectangle.X -ne $r.X)
+    [Desktop]::Mouse($what); Start-Sleep 4
+}
+# the button used on an open or on a closed gallery: is it open then? (Whatever else opens here can close the gallery, so
+# the checks may try again. A fault of Summit's is there every time.)
+function OpenAfter([string]$what, [bool]$on) {
+    if ((IsOpen) -and -not $on) { [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2 }
+    if ($on -and -not (IsOpen)) { OpenAgain }
+    Use (Button) $what; IsOpen
 }
 if ($windows.InstallationType -eq "Client") {
     Check "The gallery offers a button on the taskbar" { if (-not (IsOpen)) { OpenAgain }; Offer } 60
-    Use (Offer) "click"
-    Photo "windows-asks"
-    $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    [Desktop]::Mouse($free.Right - 284, $free.Bottom - 45, "click")          # Yes, in the question beside the clock
-    Check "... Windows asks, and a Yes puts it there" { (Button) -and (Log) -match "the taskbar: yes" } 20
-    Start-Sleep 3
-    Photo "on-the-taskbar"
-    Check "A click on the button opens the gallery" { Use (Button) "click"; IsOpen }
+    Check "... Windows asks, and a Yes puts it there" {
+        if (-not (Button)) {
+            if (-not (IsOpen)) { OpenAgain }
+            Use (Offer) "click"
+            Photo "windows-asks"
+            $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+            [Desktop]::Point($free.Right - 284, $free.Bottom - 45); [Desktop]::Mouse("click")    # Yes, beside the clock
+            Start-Sleep 5
+            Photo "on-the-taskbar"
+        }
+        (Button) -and (Log) -match "the taskbar: yes" } 60
+    Check "A click on the button opens the gallery" { OpenAfter "click" $false } 40
     Photo "gallery-from-button"
-    Check "... and the next one closes it" { Use (Button) "click"; -not (IsOpen) }
-    Check "A double click opens it too, and leaves it open" { Use (Button) "double click"; IsOpen }
-    Check "... or closes it" { Use (Button) "double click"; -not (IsOpen) }
-    Check "The wheel on it changes the wallpaper" { $was = Wall current; Use (Button) "wheel"; (Wall current) -ne $was } 30
-    Use (Button) "right click"
-    Photo "menu-of-the-button"
-    # Settings: the third of the menu's five entries, 100 px above the taskbar (UI Automation does not see into this menu)
-    $r = (Button).Current.BoundingRectangle
-    [Desktop]::Mouse($r.X + $r.Width / 2 - 60, $r.Y - 100, "click")
-    Check "Its menu opens Settings" { [Desktop]::Shows("Summit Wallpapers settings") } 20
+    Check "... and the next one closes it" { -not (OpenAfter "click" $true) } 40
+    Check "A double click opens it too, and leaves it open" { OpenAfter "double click" $false } 40
+    Check "... or closes it" { -not (OpenAfter "double click" $true) } 40
+    Check "The wheel on it changes the wallpaper" { $was = Wall current; Use (Button) "wheel"; (Wall current) -ne $was } 40
+    Check "Its menu opens Settings" {
+        Use (Button) "right click"
+        Photo "menu-of-the-button"
+        # the third of the menu's five entries, 100 px above the taskbar (UI Automation does not see into this menu)
+        $r = (Button).Current.BoundingRectangle
+        [Desktop]::Point($r.X + $r.Width / 2 - 60, $r.Y - 100); [Desktop]::Mouse("click"); Start-Sleep 5
+        [Desktop]::Shows("Summit Wallpapers settings") } 40
 } else {
     OpenAgain
     Check "No button on the taskbar is offered where Windows lets no app ask for one" { -not (Offer) }
