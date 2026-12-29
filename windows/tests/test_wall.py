@@ -136,6 +136,20 @@ def test_thumbnails_cover_640_by_360(lib):
     assert QImageReader(thumb).size().width() == 640 and QImageReader(thumb).size().height() == 360
 
 
+def test_it_says_how_large_each_picture_is(lib):
+    """For the gallery's Stage. Those that cannot be read, or no longer, are left out and do not stop the others."""
+    folder, _ = lib
+    picture(folder / "a b.jpg", 1600, 900)
+    (folder / "broken.jpg").write_bytes(b"not a picture")
+    wall.make_thumb(picture(folder / "broken later.jpg"))
+    (folder / "broken later.jpg").write_bytes(b"not a picture")
+    os.utime(folder / "broken later.jpg", (1, 1))             # its thumbnail is newer, and stays
+    picture(folder / "c.png", 700, 500)
+    said = []
+    assert wall.run(["thumbs", "--sizes"], say=said.append) == 0
+    assert said[:-1] == ["1600x900 a b.jpg", "700x500 c.png"]
+
+
 def _jpeg(width, height, fmt=b"jpg") -> bytes:
     img = QImage(width, height, QImage.Format_RGB32)
     img.fill(QColor("#335577"))

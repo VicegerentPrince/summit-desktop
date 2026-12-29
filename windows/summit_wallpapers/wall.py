@@ -14,7 +14,8 @@
                                      (default 6; WORDS narrow the search, e.g. "wall fetch -n 8 aurora")
     wall add [--use] ID [ID...]      download pictures (--use: switch to the last one). ID is a Wallhaven id, or the
                                      address of a picture on images.alphacoders.com
-    wall thumbs                      rebuild the gallery thumbnails
+    wall thumbs [--sizes]            rebuild the gallery thumbnails (--sizes: and print how large each
+                                     picture is)
     wall accent on | off | status    let the Windows accent colour follow the wallpaper, or stop
     wall accent [FILE]               pick the accent from the current (or given) picture once
     wall lock on | off | status      let the lock screen follow the desktop (on by default), or stop
@@ -961,6 +962,10 @@ def run(argv: list[str], say=print, background: bool = True, complain=_complain)
             for p in pics:
                 try:
                     make_thumb(p, force="--force" in argv)
+                    if "--sizes" in argv:
+                        size = QImageReader(p).size()             # reads its first bytes only
+                        if size.isValid():
+                            say(f"{size.width()}x{size.height()} {os.path.basename(p)}")
                 except (OSError, WallError) as e:     # one bad picture must not stop the rest
                     log.warning("%s: %s", os.path.basename(p), e)
             say(f"{len(pics)} thumbnails in {THUMBS}")

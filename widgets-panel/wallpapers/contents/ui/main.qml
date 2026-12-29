@@ -131,7 +131,9 @@ PlasmoidItem {
                 const on = out === "on"
                 if (Plasmoid.configuration.frostOtherScreens !== on) Plasmoid.configuration.frostOtherScreens = on
                 root.frostSynced = true
-            } else if (tag === "accent" || tag === "thumbs" || tag === "frost") {
+            } else if (tag === "thumbs") {
+                root.readSizes(out)
+            } else if (tag === "accent" || tag === "frost") {
                 // nothing to show
             } else if (ok && out.length > 0) {
                 const path = out.split("\n").pop()
@@ -199,7 +201,7 @@ PlasmoidItem {
         run("accent status", "accentstatus"); run("frost status", "froststatus")
     }
     // the screens are read again too: a 4K monitor may have been plugged in since
-    onOpenChanged: if (open) { run("current", "current"); run("size", "size"); run("thumbs", "thumbs") } else toastText = ""
+    onOpenChanged: if (open) { run("current", "current"); run("size", "size"); run("thumbs --sizes", "thumbs") } else toastText = ""
 
     FolderListModel {
         id: filesModel
@@ -223,6 +225,16 @@ PlasmoidItem {
         const set = {}
         for (let i = 0; i < thumbFiles.count; i++) set[thumbFiles.get(i, "fileBaseName")] = true
         return set
+    }
+    // how large the pictures in the library are, by file name: `wall thumbs --sizes`, read as the gallery opens
+    property var sizes: ({})
+    function readSizes(out) {
+        const all = Object.assign({}, sizes)
+        for (const line of out.split("\n")) {
+            const m = /^(\d+)x(\d+) (.+)$/.exec(line)
+            if (m) all[m[3]] = m[1] + " × " + m[2]
+        }
+        sizes = all
     }
     function has(file) {   // is this picture already in the library?
         filesModel.count      // re-evaluate when the folder changes

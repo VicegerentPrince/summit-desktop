@@ -89,6 +89,7 @@ Item {
         Thumb {
             required property int index
             required property string filePath
+            required property string fileName
             required property string fileBaseName
             required property url fileUrl
             required property real fileSize
@@ -103,7 +104,8 @@ Item {
             fallback: fileUrl    // a picture dropped in by hand has no thumbnail yet
             isFocus: grid.activeFocus && grid.currentIndex === index
             onChosen: gallery.app.use(filePath)
-            onPeeked: gallery.peeked({ thumb: picture, width: gallery.decodeWidth, full: fileUrl, path: filePath, size: fileSize, label: "" })
+            onPeeked: gallery.peeked({ thumb: picture, width: gallery.decodeWidth, full: fileUrl, path: filePath, size: fileSize,
+                                        dims: gallery.app.sizes[fileName] || "" })
         }
     }
     Component {
@@ -144,7 +146,7 @@ Item {
             isBusy: gallery.app.busy[file] === true
             onChosen: inLibrary ? gallery.app.use(gallery.app.libraryPath + "/" + file + ".jpg") : gallery.app.get(file, ask)
             onPeeked: gallery.peeked({ thumb: thumb, width: 432, full: full, size: bytes, label: label,
-                                        dims: wide + "x" + high, remote: true })
+                                        dims: wide + " × " + high, remote: true })
         }
     }
 

@@ -81,6 +81,7 @@ Item {
                     root.screenSize = Qt.size(own[0], own[1])
                 }
             } else if (tag === "thumbs" || tag === "accent" || tag === "lock" || tag === "mark" || tag === "starter") {
+                if (tag === "thumbs") root.readSizes(out)
                 if (code !== 0 && error !== "") root.tell(error, false)
             } else if (code === 0 && out.length > 0) {
                 const path = out.split("\n").pop()
@@ -157,7 +158,7 @@ Item {
         if (open) {
             run("current", "current")
             run("size", "size")          // a 4K monitor may have been plugged in since
-            run("thumbs", "thumbs")
+            run("thumbs --sizes", "thumbs")
             // nothing in the library yet: the first thing to see is something to pick
             if (filesModel.status === FolderListModel.Ready && filesModel.count === 0) tab = 1
         } else {
@@ -191,6 +192,16 @@ Item {
         const set = {}
         for (let i = 0; i < thumbFiles.count; i++) set[thumbFiles.get(i, "fileBaseName")] = true
         return set
+    }
+    // how large the pictures in the library are, by file name: `wall thumbs --sizes`, read as the gallery opens
+    property var sizes: ({})
+    function readSizes(out) {
+        const all = Object.assign({}, sizes)
+        for (const line of out.split("\n")) {
+            const m = /^(\d+)x(\d+) (.+)$/.exec(line)
+            if (m) all[m[3]] = m[1] + " × " + m[2]
+        }
+        sizes = all
     }
     function has(file) {   // is this picture already in the library?
         filesModel.count      // re-evaluate when the folder changes

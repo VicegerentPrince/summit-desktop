@@ -192,6 +192,15 @@ def test_a_look_leaves_nothing_running_behind(gallery):
     assert messages == []
 
 
+def test_the_gallery_learns_how_large_each_picture_is(gallery):
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    backend.done.emit("thumbs", 0, "1600x900 a b.jpg\n3840x2160 100% #1.png\n2 thumbnails in C:\\x", "")
+    backend.done.emit("thumbs", 0, "2 thumbnails in C:\\x", "")          # asked without --sizes: nothing is forgotten
+    assert root.property("sizes").toVariant() == {"a b.jpg": "1600 × 900", "100% #1.png": "3840 × 2160"}
+    assert messages == []
+
+
 def test_settings_window_loads(gallery):
     app, engine, qml, backend, messages = gallery
     _create(engine, qml / "Settings.qml")
