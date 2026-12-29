@@ -118,6 +118,30 @@ def test_every_topic_has_a_place_of_its_own(gallery, width, upwards):
     assert messages == []
 
 
+def test_a_look_leaves_nothing_running_behind(gallery):
+    """Another look is chosen while the glass of this one still moves. What followed it has to stop: it would draw the
+    window again and again, for as long as the app runs."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    popup = root.property("popup")
+
+    def js(code):                             # with the ids inside Popup.qml
+        run = QQmlExpression(engine.contextForObject(popup.contentItem().childItems()[0]), popup, code)
+        value = run.evaluate()[0]
+        assert not run.hasError(), run.error().toString()
+        return value
+    try:
+        js("content.active = true")
+        for look in ("Clear", "Float", "Stage"):
+            js("content.setSource('views/%s.qml', { app: dlg.app, desk: deskScene }); dlg.app.tab = 1 - dlg.app.tab" % look)
+            if look == "Clear":
+                assert js("deskScene.tracking")          # its tabs are on their way
+        assert not js("deskScene.tracking")
+    finally:
+        js("content.active = false; dlg.app.tab = 0")
+    assert messages == []
+
+
 def test_settings_window_loads(gallery):
     app, engine, qml, backend, messages = gallery
     _create(engine, qml / "Settings.qml")

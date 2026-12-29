@@ -18,6 +18,7 @@ FocusScope {
     readonly property real slabVibrancy: 1.4
     readonly property real slabShade: 0.5
     readonly property real slabLegibility: 0.65
+    readonly property bool movesGlass: morphing || tabs.moving || search.moving || chips.moving       // its glass lies over the desk
 
     readonly property int pad: 18
     readonly property int tab: app ? app.tab : 0
@@ -29,7 +30,6 @@ FocusScope {
         chips.fold()
     }
     onTabChanged: chips.unfolded = false
-    Component.onCompleted: desk.tracking = Qt.binding(() => v.morphing || tabs.moving || search.moving || chips.moving)
 
     Spring { id: page; target: v.tab; response: 0.46 }
     Spring { id: topics; target: v.tab; response: 0.42 }

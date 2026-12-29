@@ -162,6 +162,8 @@ Window {
             height: win.height
             sourceItem: desk
             sourceRect: Qt.rect(-desk.x, -desk.y, win.width, win.height)
+            // glass on this scene follows its own moves; a look says when it moves the glass itself
+            tracking: content.item !== null && content.item.movesGlass === true
         }
 
         // ---- the slab
