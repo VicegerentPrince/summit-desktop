@@ -60,7 +60,7 @@ Install: unpack, then run ./install.sh --layout (see README.md for the one dnf l
 Credits
 - Liquid Glass widgets and the glass effect: Jack Faith (jaxparrow07), https://github.com/jaxparrow07/liquidglass-kde-widgets (GPL-3.0). His widgets are on this store too, https://store.kde.org/u/jaxparrow07, and you can support him at https://ko-fi.com/devrinth
 - Inter Display, included for the glass widgets: Rasmus Andersson, SIL Open Font License.
-- Wallpapers come from https://wallhaven.cc and belong to their photographers; none are included.
+- Wallpapers come from https://wallhaven.cc and, with a key of your own, https://alphacoders.com, and belong to the people who made them; none are included.
 - Summit Glass is based on Breeze by the KDE Visual Design Group (LGPL).
 
 Source and issues: https://github.com/VicegerentPrince/summit-desktop
@@ -190,11 +190,13 @@ Click the panel icon for a gallery of ~/Pictures/Wallpapers; click a picture to 
 
 On the desktop it is a glass card that matches the other Summit cards: your pictures in a row, centred on the one in use. Scroll on it to step through them, click a picture beside the middle one to use it, or the middle one for the gallery. It follows the desktop, so a change from the panel, a terminal or System Settings moves it at once.
 
-Discover tab: top-rated photos from Wallhaven by topic (Mountains, Night sky, Forest, Aurora, Space and more) or by search, loading more as you scroll. Pictures are requested at least at your largest screen's resolution (and never below 4K), so they stay sharp on a bigger monitor. Only safe-for-work pictures are requested: the General category, plus Anime for your own searches, with fan-service tags left out.
+Discover tab: the most liked pictures on Wallhaven, in 31 topics (Mountains, Space, Cars, Anime, Games, Superheroes, Movies, Aurora and more) or by search, loading more as you scroll. 4K comes first, then smaller ones: down to 1440p on a 4K screen, down to your screen's own size on a smaller one. Safe for work only: Wallhaven is asked for nothing else, and pictures whose tags say otherwise are left out.
+
+Optional: with a free Alpha Coders key of your own (Configure › Discover), Discover searches that site too once Wallhaven has shown everything. Alpha Coders gives apps family-friendly pictures only, and the widget checks their tags and descriptions as well.
 
 Optional: let the accent colour follow each wallpaper (Configure › General). The colour is picked in a perceptual colour space, scored like Android's Material You and checked for WCAG AA contrast in your colour scheme; turning it off restores your scheme exactly.
 
-Needs Python 3 with Pillow (Fedora: python3-pillow, Debian/Ubuntu: python3-pil, Arch: python-pillow). Photos belong to their photographers on wallhaven.cc. The wall command inside the widget also works from a terminal. The desktop card's glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https://github.com/jaxparrow07/liquidglass-kde-widgets. Glyphs: Octicons by GitHub Inc., MIT License. Inter Display is by Rasmus Andersson (SIL Open Font License). Part of Summit: https://github.com/VicegerentPrince/summit-desktop
+Needs Python 3 with Pillow (Fedora: python3-pillow, Debian/Ubuntu: python3-pil, Arch: python-pillow). Pictures belong to the people who made them. The wall command inside the widget also works from a terminal. The desktop card's glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https://github.com/jaxparrow07/liquidglass-kde-widgets. Glyphs: Octicons by GitHub Inc., MIT License. Inter Display is by Rasmus Andersson (SIL Open Font License). Part of Summit: https://github.com/VicegerentPrince/summit-desktop
 ```
 
 ---

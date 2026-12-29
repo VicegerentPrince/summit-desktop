@@ -30,9 +30,12 @@ This is the wallpaper gallery from [Summit](../README.md), a glass desktop for K
 - **Or keep the mountain on your taskbar.** The gallery offers it, and Windows asks you to confirm. Click it there for
   the gallery, scroll on it to change the wallpaper, right-click it for Random, Next and Settings.
 - **Library** is the Wallpapers folder in your Pictures. Drop any picture in and it shows up.
-- **Discover** pages through Wallhaven's top-rated photos, by topic or by search. It asks only for pictures at
-  least as large as your largest screen, and never below 4K. Safe-for-work only: the General category, plus
-  Anime for your own searches, with fan-service tags left out.
+- **Discover** pages through the most liked pictures on Wallhaven, in 31 topics or by search. 4K comes first, then
+  smaller ones: down to 1440p on a 4K screen, down to your screen's own size on a smaller one. Safe for work only:
+  Wallhaven is asked for nothing else, and pictures whose tags say otherwise are left out.
+- **Alpha Coders too, if you like:** with a free key of your own (Settings › Discover), Discover searches it once
+  Wallhaven has shown everything. It gives apps family-friendly pictures only, and Summit checks their tags and
+  descriptions as well.
 - **The lock screen follows the desktop**, with no admin rights needed.
 - **Change automatically:** every hour, every day or at each sign-in. It picks from your library, or brings a new
   top-rated photo each time, like Windows Spotlight but from pictures you choose and with no tips. The last 30
@@ -120,7 +123,7 @@ From source, turn off **Start with Windows** and quit from the tray icon instead
 | `assemble.py` | stages the Plasma widget's gallery (`widgets-panel/wallpapers/contents/ui`), with its KDE imports pointed at `Summit.Kit` |
 | `summit_wallpapers/qml/Summit/Kit/` | the few Kirigami and Plasma types the gallery uses, for Windows; Fluent icons |
 | `summit_wallpapers/qml/` | `Main.qml` and `Popup.qml` (ports of the widget's), `Settings.qml` |
-| `summit_wallpapers/wall.py` | the widget's `wall`: the library, Wallhaven, thumbnails, the OKLab accent picker |
+| `summit_wallpapers/wall.py` | the widget's `wall`: the library, downloads, thumbnails, the OKLab accent picker |
 | `summit_wallpapers/platform_win.py`, `lockscreen.py` | Windows itself: IDesktopWallpaper, the lock screen (WinRT), accent registry, raw input, the hotkey |
 | `summit_wallpapers/backend.py`, `app.py` | what the QML asks for; the tray icon and everything around it |
 | `summit_wallpapers/start.py`, `taskbar.py` | one copy at a time, and a fast hand-over to it; the button on the taskbar |
@@ -136,6 +139,7 @@ provide, `assemble.py` stops, and a test fails when the gallery asks for an icon
 - Glass after **Liquid Glass** by Jack Faith ([jaxparrow07](https://github.com/jaxparrow07/liquidglass-kde-widgets)), GPL-3.0.
 - Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT
   (`summit_wallpapers/qml/Summit/Kit/FLUENT-LICENSE`).
-- Photos in Discover come from [Wallhaven](https://wallhaven.cc), and each belongs to its photographer. The
+- Pictures in Discover come from [Wallhaven](https://wallhaven.cc) and, with your key,
+  [Alpha Coders](https://alphacoders.com), and each belongs to the person who made it. The
   screenshots show them over *Mountain* by Andy Betts, a wallpaper from KDE Plasma, CC BY-SA 4.0.
 - Licence: GNU General Public License 3.0, as the rest of Summit.

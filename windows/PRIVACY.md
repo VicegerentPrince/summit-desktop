@@ -10,8 +10,9 @@ sends no data about you or your computer to the author or to anyone else.
   `%LOCALAPPDATA%\Summit`.
 - The pictures you download, in the Wallpapers folder in your Pictures.
 
-None of it leaves your computer. The Microsoft Store version keeps the first two inside its own package folder, and
-Windows deletes them when you uninstall it; run from source, delete those two folders yourself. Your pictures stay
+None of it leaves your computer, except an Alpha Coders key if you add one: that is sent to Alpha Coders, and only
+there, as described below. The Microsoft Store version keeps the first two inside its own package folder, and Windows
+deletes them when you uninstall it; run from source, delete those two folders yourself. Your pictures stay
 where they are. If you turned on "Accent colour from each wallpaper", turn it off before uninstalling to get your own
 accent back.
 
@@ -21,7 +22,13 @@ accent back.
   download the photos you pick, or the day's photo. Wallhaven receives the same request any visitor's browser
   would send: your IP address, the search words, and a user agent naming Summit Wallpapers. Wallhaven's own
   privacy policy covers what it does with that.
-- **Who took this photo?** opens the photo's page on Wallhaven in your browser.
+- **Alpha Coders, only if you add your own key** in Settings › Discover. Discover then also searches
+  [Alpha Coders](https://alphacoders.com) once Wallhaven has shown everything, and downloads the pictures you pick
+  there. Alpha Coders receives your IP address, the search words, the same user agent and your key. **Check**, beside
+  the key, sends it the key without any search words. Its own privacy policy covers what it does with that. Without
+  a key, Summit never contacts it.
+- **Who took this photo?** opens the photo's page on Wallhaven or Alpha Coders in your browser, and **Get a key** opens
+  Alpha Coders' page about its keys.
 - **Star on GitHub** and **Report a problem** open GitHub in your browser.
 
 Nothing else goes online.
@@ -35,4 +42,4 @@ on; turning it off again puts back the one you had.
 
 Questions about this policy: open an issue at https://github.com/VicegerentPrince/summit-desktop/issues.
 
-Last updated: 27 December 2026.
+Last updated: 29 December 2026.

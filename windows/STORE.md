@@ -67,7 +67,7 @@ HOW TO TEST
 3. Click the mountain icon to open or close the gallery. Scroll the mouse wheel over it to step through your pictures; middle-click it for a random one.
 4. Right-click the icon for the menu: Settings, Open the Wallpapers folder, Quit.
 5. On Windows 11 from build 26100.7705 or 26200.7705 on, the gallery shows "Keep Summit on your taskbar": click Pin and answer Yes to Windows. Click the mountain on the taskbar to open or close the gallery, scroll on it to change the wallpaper, right-click it for Random wallpaper, Next wallpaper and Settings. On an older Windows the gallery does not offer this.
-No account or sign-in is needed.
+No account or sign-in is needed. Settings › Discover has an optional field for the user's own Alpha Coders key, which lets Discover search that site as well; everything can be tested without one.
 
 WHAT IT CHANGES IN WINDOWS
 The desktop wallpaper, and the lock screen picture with it (one switch in Settings stops that). One option changes something else, and it is off until the user turns it on in Settings: "Accent colour from each wallpaper" sets the user's accent colour, on Windows 11 24H2 and later. Turning it off puts the previous colour back. The app writes no policies and nothing under HKEY_LOCAL_MACHINE, and installs no services or scheduled tasks.
@@ -97,7 +97,7 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
   Summit Wallpapers puts a glass wallpaper gallery behind the mountain in your notification area.
 
   - Your library: every picture in Pictures\Wallpapers. Drop one in and it shows up.
-  - Discover: top-rated photos from Wallhaven by topic or search, at your screen's resolution and never below 4K. Safe for work only.
+  - Discover: the most liked pictures on Wallhaven, in 31 topics or by search. 4K first, then smaller ones: down to 1440p on a 4K screen. Safe for work only. With a free key of your own it searches Alpha Coders too.
   - Click a picture and it is your desktop and lock screen. Scroll on the tray icon to step through your pictures; middle-click for a random one; a shortcut (Win+Ctrl+W by default) opens the gallery.
   - On Windows 11, pin the mountain to your taskbar: click it for the gallery, scroll on it to change the wallpaper.
   - Change automatically: every hour, every day or each time you sign in, from your library or a new top-rated photo each time.
@@ -105,7 +105,7 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
   - Optional: the accent colour from each wallpaper, checked for readable contrast in dark and light mode (Windows 11 24H2 and later).
   - Optional: full quality, which stops Windows recompressing your wallpapers.
 
-  Free and open source (GPL-3.0). No ads, no account, no telemetry. Photos in Discover belong to their photographers on Wallhaven.
+  Free and open source (GPL-3.0). No ads, no account, no telemetry. Pictures in Discover belong to the people who made them.
   ```
 
 - **What's new in this version:**

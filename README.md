@@ -52,12 +52,14 @@ Full videos, 16 to 32 seconds at 60 fps (mp4 downloads of 2 to 6 MB, GitHub does
   - **GitHub**: builds of the repositories you pushed to last, your open pull requests with their
     checks, and the notifications that are about you (uses your `gh` login; works offline from
     cache). Links open in the Google Chrome profile that matches your GitHub email, or the one you pick;
-  - **Wallpapers** (panel or desktop): a gallery of your library plus a *Discover* tab that keeps
-    loading top-rated photos from Wallhaven at your screen's resolution (4K minimum). Its Settings
-    offer three looks: Float (the default), Clear and Stage. On the panel, scroll on the icon to
-    cycle wallpapers and middle-click for a random one. On the desktop it is a glass card like the
-    others, your pictures in a row around the one in use: scroll on it to step through them, click
-    one beside the middle to use it, or the middle one for the gallery.
+  - **Wallpapers** (panel or desktop): a gallery of your library plus a *Discover* tab, with 31
+    topics and a search, that keeps loading the most liked pictures on Wallhaven: 4K first, then
+    smaller ones (down to 1440p on a 4K screen), safe for work only. With a free key of your own it
+    also searches Alpha Coders once Wallhaven has shown everything. Its Settings offer three looks:
+    Float (the default), Clear and Stage. On the panel, scroll on the icon to cycle wallpapers and
+    middle-click for a random one. On the desktop it is a glass card like the others, your pictures
+    in a row around the one in use: scroll on it to step through them, click one beside the middle
+    to use it, or the middle one for the gallery.
 - **Motion only when something changes.** Numbers, titles and icons have small transitions, and a
   card at rest costs nothing. They follow Plasma's animation speed, so turning animations off in
   System Settings turns them off here.
@@ -219,8 +221,9 @@ rebuilt Appearance page. Each card's credits name both authors.
   If you like the look, support him on [Ko-fi](https://ko-fi.com/devrinth).
 - **Inter Display** (bundled with the glass widgets, `widgets/common/fonts`) by The Inter Project
   Authors (Rasmus Andersson), SIL Open Font License 1.1.
-- Wallpapers are not included; `wall` downloads them from [Wallhaven](https://wallhaven.cc), where
-  each photo belongs to its author. The screenshots and videos use wallpapers that ship with KDE
+- Wallpapers are not included; `wall` downloads them from [Wallhaven](https://wallhaven.cc) and, if
+  you add a key, [Alpha Coders](https://alphacoders.com), where each picture belongs to its author.
+  The screenshots and videos use wallpapers that ship with KDE
   Plasma: *Mountain* by Andy Betts, *Honeywave* by Ken Vermette and *Scarlet Tree* by axo1otl, all
   CC BY-SA 4.0, and the pictures that show them stay under that licence.
 - The KDE Store button (`docs/kde-store-*.svg`) shows the [KDE logo](https://kde.org/stuff/clipart/), LGPL and a
