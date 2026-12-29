@@ -72,7 +72,7 @@ Item {
         const a = gallery.app
         if (mode === 0) {
             a.files.count
-            return a.current === "" ? -1 : a.files.indexOf("file://" + a.current)
+            return a.current === "" ? -1 : a.files.indexOf(a.fileUrl(a.current))
         }
         const name = a.current.replace(/^.*\//, "").replace(/\.jpg$/, "")
         for (let i = 0; i < a.results.count; i++)
@@ -100,7 +100,7 @@ Item {
             markLayer: gallery.markLayer ? marks : null
             markOrigin: Qt.point(grid.x + grid.contentItem.x, grid.y + grid.contentItem.y)
             decodeWidth: gallery.decodeWidth
-            picture: gallery.app.thumbSet[fileBaseName] ? gallery.app.thumbs + fileBaseName + ".jpg" : fileUrl
+            picture: gallery.app.thumbSet[fileBaseName] ? gallery.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : fileUrl
             fallback: fileUrl    // a picture dropped in by hand has no thumbnail yet
             isFocus: grid.activeFocus && grid.currentIndex === index
             onChosen: gallery.app.use(filePath)

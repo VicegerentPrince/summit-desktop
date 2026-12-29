@@ -168,9 +168,9 @@ PlasmaCore.Dialog {
             }
             readonly property string want: dlg.app.current
             onWantChanged: {
-                if (want === "") return
-                if (back.source == "") back.source = "file://" + want
-                else front.source = "file://" + want
+                if (want === "") { fade.stop(); front.opacity = 0; front.source = back.source = "" }      // a plain colour, say
+                else if (back.source == "") back.source = dlg.app.fileUrl(want)
+                else front.source = dlg.app.fileUrl(want)
             }
         }
         Scene {

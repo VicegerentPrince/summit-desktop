@@ -237,7 +237,7 @@ def test_a_picture_still_being_copied_shows_once_it_is_there(gallery, tmp_path):
 
 
 def test_paths_and_addresses_are_made_for_windows(gallery):
-    """assemble.py's FOR_WINDOWS caught them all: no path becomes an address unencoded, and no text says ~."""
+    """No path becomes an address unencoded, and no text says ~ (assemble.py's FOR_WINDOWS)."""
     _, _, qml, _, _ = gallery
     left = [f"{p.name}: {found}" for p in [*(qml / "gallery").glob("*.qml"), *(qml / "views").glob("*.qml")]
             for found in re.findall(r'"file://" \+.*|\.thumbs \+ \w+ \+.*|~/\S+', p.read_text(encoding="utf-8"))]

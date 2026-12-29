@@ -85,6 +85,8 @@ PlasmoidItem {
     }
 
     function quote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    // a path as an address: a # or a % in a name stays part of the name ("Nature #12.jpg")
+    function fileUrl(path) { return "file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F") }
 
     // One-shot commands. Each run takes the lowest number its command is not using, so identical
     // commands in flight stay distinct and each one really runs. A number is free again a second after
@@ -133,12 +135,13 @@ PlasmoidItem {
                 root.frostSynced = true
             } else if (tag === "thumbs") {
                 root.readSizes(out)
+            } else if (tag === "current") {
+                // what Plasma shows. While a switch of ours is under way, that is about to change again
+                if (ok && !root.switching()) root.current = out
             } else if (tag === "accent" || tag === "frost") {
                 // nothing to show
             } else if (ok && out.length > 0) {
-                const path = out.split("\n").pop()
-                if (tag === "current") root.current = path
-                else root.changed(path)
+                root.changed(out.split("\n").pop())
             }
         }
     }
@@ -159,9 +162,9 @@ PlasmoidItem {
     // the wallpaper really changed: remember the last one, so the change can be taken back
     function changed(path) {
         if (path === current) return
-        if (current !== "") previous = current
+        previous = current                  // "" after a plain colour: there is no picture to go back to
         current = path
-        tell("Wallpaper changed", true)
+        tell("Wallpaper changed", previous !== "")
     }
     function use(path) {
         if (path === current) return

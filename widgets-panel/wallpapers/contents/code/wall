@@ -72,12 +72,90 @@ def library():
     return sorted(os.path.join(LIB, f) for f in os.listdir(LIB) if f.lower().endswith(EXTS) and not f.startswith("."))
 
 
-def current():
+def last():
+    """The picture `wall` set last, from its own note."""
     try:
         p = open(STATE).read().strip()
         return p if os.path.exists(p) else ""
     except OSError:
         return ""
+
+
+def current():
+    """The picture on the main screen's desktop, asked from Plasma: it may have been changed in System Settings, or by
+    another program. "" when there is none (a plain colour, a video). Without an answer it is what `wall` set last."""
+    try:
+        r = subprocess.run(["dbus-send", "--session", "--print-reply", "--reply-timeout=1500", "--dest=org.kde.plasmashell",
+                            "/PlasmaShell", "org.kde.PlasmaShell.wallpaper", "uint32:0"],
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return last()
+    if r.returncode != 0:
+        return last()
+    said = dict(re.findall(r'^ *string "(Image|wallpaperPlugin)"\n *variant *string "(.*)"$', r.stdout, re.M))
+    image = said.get("Image", "")
+    if not image and said.get("wallpaperPlugin") == "org.kde.image":
+        image = stock_wallpaper()                                   # nobody has chosen one yet
+    path = file_behind(image)
+    if path and os.path.dirname(path) == FROST_DIR:                 # a screen that was not the main one until now
+        return last()
+    own = os.path.join(LIB, os.path.basename(path))                 # the library can be reached by another way too
+    return own if path and os.path.exists(own) and os.path.samefile(own, path) else path
+
+
+# ---- the file behind Plasma's setting ------------------------------------------------------------
+
+def file_behind(image):
+    """System Settings writes an address ("100%25.jpg"), `wall` and Plasma's own command a plain path ("100%.jpg"). One
+    of Plasma's own wallpapers is a folder, with "#dark" or "#light" behind it when it always is that version."""
+    for path in (re.sub("^file://", "", p) for p in (image, urllib.parse.unquote(image))):
+        if os.path.isfile(path):
+            return path
+        only = re.search(r"#[^/#]*(dark|light)[^/#]*$", path)
+        folder = path[:only.start()] if only else path
+        if folder and os.path.isdir(folder):
+            return package_picture(folder, only[1] == "dark" if only else None)
+    return ""
+
+
+def package_picture(folder, dark=None):
+    """The one that suits the screen: such a folder has a picture for each shape and size, and sometimes others for a
+    dark colour scheme."""
+    images = os.path.join(folder, "contents", "images")
+    if os.path.isdir(images + "_dark") and (is_dark(ui_colours()[0]) if dark is None else dark):
+        images += "_dark"
+    sizes = {}
+    for name in os.listdir(images) if os.path.isdir(images) else []:
+        size = re.match(r"([1-9]\d*)x([1-9]\d*)\.", name)
+        if size and os.path.isfile(os.path.join(images, name)):      # some are links to a package that is not there
+            sizes[name] = int(size[1]), int(size[2])
+    if not sizes:
+        return ""
+    w, h = largest_screen() or (16, 9)
+
+    def fit(name):                                # the shape first, then the larger one
+        a, b = sizes[name]
+        return round(max(a * h, b * w) / min(a * h, b * w), 1), -a * b
+    return os.path.join(images, min(sizes, key=fit))
+
+
+def data_file(*parts):
+    """The first there is: in the user's own data folder, then in the system's."""
+    dirs = [os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"),
+            *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]
+    return next((p for p in (os.path.join(d, *parts) for d in dirs) if os.path.exists(p)), "")
+
+
+def stock_wallpaper():
+    """What Plasma shows until somebody chooses: its global theme's own wallpaper, or "Next"."""
+    r = subprocess.run(["kreadconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "LookAndFeelPackage"],
+                       capture_output=True, text=True)
+    defaults = data_file("plasma", "look-and-feel", r.stdout.strip() or "org.kde.breeze.desktop", "contents", "defaults")
+    name = None
+    if defaults:
+        with open(defaults, errors="replace") as f:
+            name = re.search(r"^\[Wallpaper\]\n(?:(?!\[).*\n)*?Image=(.+)$", f.read(), re.M)
+    return (name and data_file("wallpapers", name[1].strip())) or data_file("wallpapers", "Next")
 
 
 THUMB = (640, 360)      # sharp in the widest gallery on a 4K screen
@@ -210,6 +288,10 @@ def _contrast(x, y):
     return (a + 0.05) / (b + 0.05)
 
 
+def is_dark(colour):
+    return _contrast(colour, "#000000") < _contrast(colour, "#ffffff")
+
+
 def pick_seed(path):
     """(hue in radians, chroma) of the photograph's character colour, or None for a grey picture."""
     import math, random
@@ -314,7 +396,7 @@ def accent_family(path, ui=None):
     soft: text on the tint (tab numbers). All share the photograph's hue. `ui` is (window,
     text, text on selection) of the colour scheme the accent has to work in."""
     bg, text, sel_text = ui or (UI_BG, UI_TEXT, UI_DARK_TEXT)
-    dark = _contrast(bg, "#000000") < _contrast(bg, "#ffffff")
+    dark = is_dark(bg)
     seed = pick_seed(path)
     if seed is None:
         h, C = 3.30, 0.115                                  # Summit teal, for grey photographs
@@ -324,7 +406,7 @@ def accent_family(path, ui=None):
     # accent: text on a selection must stay readable (4.5:1, WCAG AA), and the accent must stand out
     # from the window (6:1 when it can be light, as on Summit; else the 3:1 WCAG asks of controls).
     # Of the lightness levels that pass both, the one nearest to what suits the scheme is used.
-    sel_dark = _contrast(sel_text, "#000000") < _contrast(sel_text, "#ffffff")
+    sel_dark = is_dark(sel_text)
     need = 6.0 if (dark and sel_dark) else 3.0
     prefer = 0.74 if (dark and sel_dark) else (0.58 if dark else 0.52)
     levels = [round(0.25 + k * 0.01, 2) for k in range(71)]
@@ -469,16 +551,22 @@ def reset_accent():
 # the second screen's desktop while undocked, ready for the next time the monitor is plugged in.
 
 def plasma_script(js):
-    return subprocess.run(["qdbus-qt6", "org.kde.plasmashell", "/PlasmaShell",
-                           "org.kde.PlasmaShell.evaluateScript", js], capture_output=True, text=True, timeout=20)
+    return subprocess.run(["dbus-send", "--session", "--print-reply", "--reply-timeout=20000", "--dest=org.kde.plasmashell",
+                           "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", "string:" + js],
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=25)
 
 
-def set_wallpaper(path, main):
-    """PATH on the main screen's desktop (main=True) or on every other desktop (main=False)."""
-    skip = "d.screen !== 0" if main else "d.screen === 0"
+def address(path):
+    """PATH the way Plasma reads it whatever its name: of a plain path it would lose everything after a #."""
+    return "file://" + urllib.parse.quote(path)
+
+
+def set_wallpaper(path, main=None):
+    """PATH on every desktop, on the main screen's (main=True) or on all but that one (main=False)."""
+    skip = {None: "false", True: "d.screen !== 0", False: "d.screen === 0"}[main]
     js = ("var url = %s; desktops().forEach(function (d) { if (%s) { return; }"
           " d.wallpaperPlugin = 'org.kde.image'; d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-          " d.writeConfig('Image', url); });") % (json.dumps("file://" + path), skip)
+          " d.writeConfig('Image', url); });") % (json.dumps(address(path)), skip)
     return plasma_script(js)
 
 
@@ -547,13 +635,15 @@ def apply(path):
     if os.path.exists(FROST_FLAG):
         # the main screen now; the frosted copy for the others follows in the background (one fade each)
         r = set_wallpaper(path, main=True)
+    elif re.search("[%#?']", path):               # Plasma's own command refuses a ' and takes the others for an address
+        r = set_wallpaper(path)
     else:
         r = subprocess.run(["plasma-apply-wallpaperimage", path], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"wall: could not set the wallpaper: {(r.stderr or r.stdout).strip()}")
     # the lock screen follows the desktop
     subprocess.Popen(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
-                      "--group", "org.kde.image", "--group", "General", "--key", "Image", "file://" + path],
+                      "--group", "org.kde.image", "--group", "General", "--key", "Image", address(path)],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # not waited for: keeps the switch quick
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     with open(STATE + ".tmp", "w") as f:
@@ -571,6 +661,8 @@ def step(delta):
     if not lib:
         sys.exit("wall: the library is empty; try: wall fetch")
     cur = current()
+    if cur not in lib:                            # not one of ours: go on from the last that was
+        cur = last()
     i = lib.index(cur) if cur in lib else (-1 if delta > 0 else 0)
     return apply(lib[(i + delta) % len(lib)])
 
@@ -688,13 +780,16 @@ def fetch(n, words):
 
 
 def needs_pillow(fn):
-    """Thumbnails, the accent and the welcome card need Pillow; say so plainly when it is missing."""
+    """Thumbnails, the accent and the welcome card need Pillow; say so plainly when it is missing, or cannot read the
+    picture (Fedora's own wallpaper is a JPEG XL)."""
     try:
         fn()
     except ImportError:
         print("wall: this needs Python's Pillow library (Fedora: python3-pillow, Debian/Ubuntu: "
               "python3-pil, Arch: python-pillow)", file=sys.stderr)
         sys.exit(3)
+    except OSError as e:
+        sys.exit(f"wall: {e}")
 
 
 def main(argv):
@@ -730,7 +825,7 @@ def main(argv):
             if sub == "on":
                 os.makedirs(os.path.dirname(ACCENT_FLAG), exist_ok=True)
                 open(ACCENT_FLAG, "a").close()
-            path = argv[2] if sub == "now" and len(argv) > 2 else (sub if sub not in ("on", "now") else current())
+            path = argv[2] if sub == "now" and len(argv) > 2 else (sub if sub not in ("on", "now") else current() or last())
             if not path or not os.path.isfile(path):
                 sys.exit("wall: no current wallpaper to take the colour from")
             needs_pillow(lambda: print(apply_accent(path)))
@@ -741,13 +836,13 @@ def main(argv):
         elif sub == "on":
             os.makedirs(os.path.dirname(FROST_FLAG), exist_ok=True)
             open(FROST_FLAG, "a").close()
-            path = current()
+            path = current() or last()
             if path:
                 needs_pillow(lambda: print(apply_frost(path)))
         elif sub == "off":
             if os.path.exists(FROST_FLAG):
                 os.remove(FROST_FLAG)
-            path = current()
+            path = current() or last()
             if path:
                 print(apply(path))                # the picture itself on every screen again
             for f in (os.listdir(FROST_DIR) if os.path.isdir(FROST_DIR) else []):
@@ -755,7 +850,7 @@ def main(argv):
         else:
             sys.exit("usage: wall frost on | off | status")
     elif cmd == "card":
-        path = argv[1] if len(argv) > 1 else current()
+        path = argv[1] if len(argv) > 1 else current() or last()
         if not path or not os.path.isfile(path):
             sys.exit("wall: no current wallpaper to draw the card from")
         needs_pillow(lambda: print(make_card(path)))

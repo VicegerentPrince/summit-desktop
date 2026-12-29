@@ -64,7 +64,7 @@ Item {
     readonly property bool ready: names.status === FolderListModel.Ready
     readonly property bool empty: ready && count === 0
     function pathAt(i) { return i >= 0 && i < count ? String(names.get(i, "filePath")) : "" }
-    function indexOfPath(p) { return p === "" ? -1 : names.indexOf("file://" + p) }
+    function indexOfPath(p) { return p === "" ? -1 : names.indexOf(card.app.fileUrl(p)) }
 
     // ---- what the desktop shows
     // The image setting of this desktop's wallpaper changes with every switch, whoever makes it. A
@@ -82,10 +82,11 @@ Item {
     readonly property int inUseIndex: { count; ready; return indexOfPath(inUse) }
     // Keep `current` (the gallery's mark) in step with switches made elsewhere: the panel icon, a
     // terminal, System Settings. Not while a switch of this widget's own is under way: the desktop
-    // passes through it on the way to the new picture.
+    // passes through it on the way to the new picture. What is not from the library may be a copy, or one of Plasma's own,
+    // which are folders: `wall` knows the picture.
     onOnScreenChanged: {
         if (onScreen === "") return
-        if (frosted) card.app.run("current", "current")
+        if (!onScreen.startsWith(card.app.libraryPath + "/")) card.app.run("current", "current")
         else if (card.app.current !== onScreen && !card.app.switching()) card.app.current = onScreen
     }
 
@@ -357,7 +358,7 @@ Item {
                 radius: card.tileRadius
                 tone: card.inkAt(0.08)
                 decodeSize: card.decodeSize
-                picture: card.thumbsHold && card.app.thumbSet[fileBaseName] ? card.app.thumbs + fileBaseName + ".jpg" : fileUrl
+                picture: card.thumbsHold && card.app.thumbSet[fileBaseName] ? card.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : fileUrl
                 fallback: fileUrl
                 onPressed: card.wasOpen = card.app.open
                 onClicked: middle ? card.openGallery() : card.pick(index)

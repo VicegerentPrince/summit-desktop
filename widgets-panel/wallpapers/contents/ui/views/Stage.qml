@@ -22,7 +22,7 @@ FocusScope {
 
     readonly property int tab: app ? app.tab : 0
     property var shown: null          // the picture on the stage; null = the wallpaper in use
-    readonly property url restFull: app && app.current !== "" ? "file://" + app.current : ""
+    readonly property url restFull: app && app.current !== "" ? app.fileUrl(app.current) : ""
 
     function opened() {
         if (!app) return
@@ -34,9 +34,10 @@ FocusScope {
     }
     // back to the wallpaper in use
     function rest(instant) {
+        if (app.current === "") { hero.clear(); return }          // a plain colour, say
         const name = app.current.replace(/^.*\//, "").replace(/\.[^.]*$/, "")
         const thumb = app.thumbSet[name]
-        hero.show(thumb ? app.thumbs + name + ".jpg" : restFull, thumb ? 640 : 960, restFull, false, instant)
+        hero.show(thumb ? app.thumbs + encodeURIComponent(name) + ".jpg" : restFull, thumb ? 640 : 960, restFull, false, instant)
     }
     function peek(p) {
         leave.stop()
@@ -157,6 +158,11 @@ FocusScope {
                 // the large one is megabytes: only for a picture the pointer stays on
                 if (remote) { upgrade.layer = next; upgrade.url = high; upgrade.restart() }
             }
+            function clear() {
+                upgrade.stop()
+                lastLow = ""
+                for (let i = 0; i < layers.count; ++i) layers.itemAt(i).clear()
+            }
             function covered(layer) {
                 for (let i = 0; i < layers.count; ++i) {
                     const other = layers.itemAt(i)
@@ -238,7 +244,7 @@ FocusScope {
             spacing: 8
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: v.shown === null
+                visible: v.shown === null && v.app !== null && v.app.current !== ""
                 width: 7; height: 7; radius: 3.5
                 color: Kirigami.Theme.highlightColor
             }
@@ -247,7 +253,7 @@ FocusScope {
                 px: 12
                 text: {
                     const p = v.shown
-                    if (p === null) return "In use"
+                    if (p === null) return v.app !== null && v.app.current === "" ? "No picture in use" : "In use"
                     const mb = p.size > 0 ? (p.size / 1048576).toFixed(1) + " MB" : ""
                     return [p.dims || "", mb].filter(x => x !== "").join("  ·  ") || "Click to use"
                 }

@@ -35,9 +35,6 @@ KDE_IMPORT = re.compile(r"^import org\.kde\.(?:kirigami|plasma\.components)\b[^\
                         re.MULTILINE)
 ANY_KDE_IMPORT = re.compile(r"^import org\.kde\.", re.MULTILINE)
 FOR_WINDOWS = [
-    # addresses made from paths: encoded, so that a # or a % in a picture's name stays part of it
-    (re.compile(r'"file://" \+ ((?:\w+\.)*)current\b'), r"\1fileUrl(\1current)"),
-    (re.compile(r'\.thumbs \+ (\w+) \+ "\.jpg"'), r'.thumbs + encodeURIComponent(\1) + ".jpg"'),
     # where the library is, in Windows' words
     (re.compile(r"~/Pictures/Wallpapers"), "Pictures › Wallpapers"),
 ]
