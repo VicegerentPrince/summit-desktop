@@ -39,7 +39,7 @@ FocusScope {
     // going down gives the pictures more room, going back up brings the labels back
     function scrolled(y) {
         if (Math.abs(y - lastY) < 6) return
-        scrolledDown = y > lastY && y > 40
+        scrolledDown = y > lastY && y > 40 && !library.placing
         lastY = y
     }
 

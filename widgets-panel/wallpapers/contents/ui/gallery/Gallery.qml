@@ -80,9 +80,19 @@ Item {
         return -1
     }
 
-    function showCurrent() {
-        if (currentIndex >= 0) grid.positionViewAtIndex(currentIndex, strip ? GridView.Center : GridView.Center)
+    // The gallery opens at the wallpaper in use. Plasma is asked which one that is as it opens, and its answer takes a
+    // moment: when it is another one, the gallery starts from there after all.
+    function showCurrent() { opening.restart(); toCurrent() }
+    function toCurrent() {
+        placing = true
+        grid.forceLayout()                 // as it opens for the first time it does not know its own length yet
+        if (currentIndex >= 0) grid.positionViewAtIndex(currentIndex, GridView.Center)
+        placing = false
+        ringX.rest(); ringY.rest()
     }
+    property bool placing: false           // moved by itself, not by hand
+    Timer { id: opening; interval: 600 }
+    onCurrentIndexChanged: if (opening.running) Qt.callLater(toCurrent)      // once the ring knows its place too
 
     Component {
         id: libraryCard
