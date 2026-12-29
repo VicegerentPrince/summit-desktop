@@ -130,8 +130,11 @@ $system = "$((Get-CimInstance Win32_OperatingSystem).Caption) $($windows.Display
 Write-Host $system
 if (Get-Process WWAHost -ErrorAction SilentlyContinue) {
     # A Windows 11 that was never set up: the page asking for that covers the screen, and the taskbar waits for it. Once it
-    # is gone, Windows starts what starts at sign-in, for about a minute; Summit is to be installed after that.
+    # is gone, Windows starts what starts at sign-in, for a minute or two; Summit is to be installed after that. The last
+    # to come is a window about WSL, which would take the focus from the gallery and so close it.
     Get-Process WWAHost | Stop-Process -Force; Start-Sleep 75
+    foreach ($i in 1..150) { if (Get-Process wsl -ErrorAction SilentlyContinue) { break }; Start-Sleep 1 }
+    Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
     [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2
 }
 Add-AppxPackage -Path $Package
@@ -199,8 +202,7 @@ function Use($element, [string]$what) {
     $r = $element.Current.BoundingRectangle; [Desktop]::Mouse($r.X + $r.Width / 2, $r.Y + $r.Height / 2, $what); Start-Sleep 4
 }
 if ($windows.InstallationType -eq "Client") {
-    OpenAgain
-    Check "The gallery offers a button on the taskbar" { Offer } 15
+    Check "The gallery offers a button on the taskbar" { if (-not (IsOpen)) { OpenAgain }; Offer } 60
     Use (Offer) "click"
     Photo "windows-asks"
     $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -216,14 +218,19 @@ if ($windows.InstallationType -eq "Client") {
     Check "The wheel on it changes the wallpaper" { $was = Wall current; Use (Button) "wheel"; (Wall current) -ne $was } 30
     Use (Button) "right click"
     Photo "menu-of-the-button"
-    [System.Windows.Forms.SendKeys]::SendWait("{DOWN}{DOWN}{ENTER}")
+    # Settings: the third of the menu's five entries, 100 px above the taskbar (UI Automation does not see into this menu)
+    $r = (Button).Current.BoundingRectangle
+    [Desktop]::Mouse($r.X + $r.Width / 2 - 60, $r.Y - 100, "click")
     Check "Its menu opens Settings" { [Desktop]::Shows("Summit Wallpapers settings") } 20
 } else {
     OpenAgain
     Check "No button on the taskbar is offered where Windows lets no app ask for one" { -not (Offer) }
 }
-# what the photo site or the network does is not the package's doing
-Check "Not a single warning in its log so far" { -not ((Log) -split "`n" | Where-Object { $_ -match "WARNING|ERROR|CRITICAL" -and $_ -notmatch "https://" }) }
+# What the photo site or the network does is not the package's doing. Nor is a new picture that the virus scanner holds for
+# a moment: Qt notes that it cannot open it, and the gallery looks again a second later.
+$others = "https://|Cannot open: file:///\S+/Wallpapers/"
+Check "Not a single warning in its log so far" {
+    -not ((Log) -split "`n" | Where-Object { $_ -match "WARNING|ERROR|CRITICAL" -and $_ -notmatch $others }) }
 Copy-Item $log "$Report\summit-wallpapers.log"
 Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force      # the wall command is next, on its own
 
