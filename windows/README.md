@@ -4,6 +4,13 @@
 from Wallhaven. Click one and it is your desktop and lock screen. Free and open source, with no ads, no account
 and no telemetry.
 
+<p><a href="https://apps.microsoft.com/detail/9N8ZBZV65MTP">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download Summit Wallpapers from the Microsoft Store">
+  </picture>
+</a></p>
+
 ![The gallery on Windows 11: Discover's 4K photos as cards on clear glass](docs/clear-discover.webp)
 
 This is the wallpaper gallery from [Summit](../README.md), a glass desktop for KDE Plasma, running on Windows
@@ -32,6 +39,7 @@ This is the wallpaper gallery from [Summit](../README.md), a glass desktop for K
   - picked in a perceptual colour space, scored like Android's Material You
   - checked so that text on it meets WCAG AA in dark and in light mode
   - turning it off brings back the accent you had
+  - in the Store version, for Windows 11 24H2 and later
 - **Full quality:** Windows saves every wallpaper as a JPEG at about 85 %, which shows as blur and banding. One switch
   hands it a lossless PNG made for your screen instead, and that it leaves alone.
 - **Light at rest.** In the tray it used no measurable processor time over a minute (under 0.03 % of one core)
@@ -50,13 +58,35 @@ This is the wallpaper gallery from [Summit](../README.md), a glass desktop for K
 - **When it takes over from Windows Spotlight** on your desktop, it says so once, and where to turn Spotlight
   back on.
 
-## Run it
+## Get it
 
-The signed installer comes with the first release. Until then, it runs from this folder:
+Free from the [Microsoft Store](https://apps.microsoft.com/detail/9N8ZBZV65MTP), for Windows 11 and for Windows 10
+version 2004 or later. The Store keeps it up to date, and it needs no admin rights. On the first start Summit:
+
+- opens the gallery, and fetches 12 top-rated photos if your library is empty
+- starts with Windows from then on (one switch in Settings to stop)
+- says in a notification where everything is
+
+Windows puts new icons in the hidden-icons menu, the ^ next to the clock. Drag the mountain from there onto the taskbar
+to keep it in sight.
+
+### From a terminal
+
+The Store version comes with a `wall` command:
+
+```powershell
+wall next               # or prev, random, daily
+wall fetch -n 8 aurora  # 8 new photos, by any search words
+wall accent on          # or off, status
+```
+
+`wall` on its own lists everything it does.
+
+### From source
 
 1. Install [Python 3.13 from python.org](https://www.python.org/downloads/windows/) and
-   [uv](https://docs.astral.sh/uv/). Use the python.org build: its files are signed, so Smart App Control
-   allows them. The Microsoft Store build keeps writes to AppData and the registry in a sandbox of its own.
+   [uv](https://docs.astral.sh/uv/). Take Python from python.org: its files are signed, so Smart App Control allows
+   them, and unlike the Store's Python it does not keep writes to AppData and the registry to itself.
 2. In PowerShell:
    ```powershell
    git clone https://github.com/VicegerentPrince/summit-desktop
@@ -65,29 +95,19 @@ The signed installer comes with the first release. Until then, it runs from this
    uv sync
    .venv\Scripts\pythonw.exe summit-wallpapers.pyw
    ```
-3. The mountain appears in the tray. On the first run Summit:
-   - shows it on the taskbar rather than in the hidden icons
-   - starts with Windows from then on (one switch in Settings to stop)
-   - says in a notification where everything is
 
-### From a terminal
+Only one Summit runs at a time, so quit the Store version first. `wall` is `uv run python -m summit_wallpapers.wall`
+here. With Smart App Control on, use `python -m …` rather than the `.exe` launchers uv generates: those are unsigned
+and get blocked.
 
-```powershell
-uv run python -m summit_wallpapers.wall next        # or prev, random, daily
-uv run python -m summit_wallpapers.wall fetch -n 8 aurora
-uv run python -m summit_wallpapers.wall accent on   # or off, status
-```
+## Remove it
 
-`wall` with no command lists them all. With Smart App Control on, use `python -m …` rather than the `.exe`
-launchers uv generates: those are unsigned and get blocked.
+1. If you turned on **Accent colour from each wallpaper**, turn it off in Settings: your own accent comes back.
+2. Uninstall Summit Wallpapers in Windows' Settings › Apps. Windows deletes its settings, thumbnails and logs with it.
+   Your pictures stay in `Pictures\Wallpapers`.
 
-## Undo
-
-1. In Settings, turn off **Accent colour from each wallpaper**; your own accent comes back. Then turn off
-   **Start with Windows**.
-2. Right-click the tray icon › Quit, and delete this folder.
-3. Delete `%APPDATA%\Summit` (settings) and `%LOCALAPPDATA%\Summit` (thumbnails and logs). Your pictures stay in
-   `Pictures\Wallpapers`.
+From source, turn off **Start with Windows** and quit from the tray icon instead. Then delete this folder,
+`%APPDATA%\Summit` (settings) and `%LOCALAPPDATA%\Summit` (thumbnails and logs).
 
 ## How it is built
 

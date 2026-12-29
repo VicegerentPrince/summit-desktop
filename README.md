@@ -5,8 +5,15 @@ re-runnable, and measured: a new terminal shows its prompt in about 5 ms.
 
 [Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases) · [KDE Store](https://store.kde.org/u/vicegerent-prince) · [Windows](windows/README.md)
 
-**On Windows?** [Summit Wallpapers](windows/README.md), this desktop's wallpaper gallery, runs on Windows 10 and 11:
-your pictures and endless 4K photos from Wallhaven, from the notification area.
+**On Windows?** [Summit Wallpapers](windows/README.md), this desktop's wallpaper gallery, is free in the Microsoft Store
+for Windows 10 and 11: your pictures and endless 4K photos from Wallhaven, from the notification area.
+
+<p><a href="https://apps.microsoft.com/detail/9N8ZBZV65MTP">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download Summit Wallpapers from the Microsoft Store">
+  </picture>
+</a></p>
 
 ![The Summit desktop: glass cards over a mountain photo, with a teal panel](docs/desktop.jpg)
 

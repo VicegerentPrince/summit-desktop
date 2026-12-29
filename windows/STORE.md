@@ -11,6 +11,8 @@ identity is built in). That run builds it, then installs it on a real Windows 11
 
 ## What happened so far
 
+**Live since the end of December 2026**, as package 1.3.301, sent on 27 December.
+
 **21 December 2026:** 1.3.3 sent. **24 December:** refused, policy 10.6.3, for the restricted capability
 `unvirtualizedResources` (writing to the real registry and AppData instead of the package's private copy). Nothing
 needs it any more:
@@ -68,7 +70,8 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/w
 ## Store listing
 
 - **Privacy policy URL:** https://github.com/VicegerentPrince/summit-desktop/blob/windows-wallpapers/windows/PRIVACY.md
-  (change `windows-wallpapers` to `main` once the branch is merged)
+  (the branch is merged; change `windows-wallpapers` to `main` with the next submission. Until that is live, keep the
+  branch: without it the link is dead, and the Store asks for one that works)
 - **Category:** Personalization › Wallpaper + lock screens
 - **Short description:**
 

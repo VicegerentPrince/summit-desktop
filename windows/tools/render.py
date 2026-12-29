@@ -23,7 +23,7 @@ from PySide6.QtQuick import QQuickWindow                         # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle                 # noqa: E402
 
 import assemble                                                  # noqa: E402
-from summit_wallpapers import wall                               # noqa: E402
+from summit_wallpapers import backend as backend_module, wall    # noqa: E402
 from summit_wallpapers.backend import Backend, url_path          # noqa: E402
 
 STYLES = {0: "clear", 1: "float", 2: "stage"}
@@ -48,6 +48,7 @@ def main() -> int:
     ap.add_argument("--tabs", default="0,1")
     ap.add_argument("--wait", type=float, default=6)
     ap.add_argument("--settings", action="store_true", help="also the Settings window (settings.png)")
+    ap.add_argument("--store", action="store_true", help="as a new installation from the Microsoft Store shows it")
     ap.add_argument("--desk", type=Path, help="the desktop picture behind the glass (for screenshots with a "
                                               "freely licensed wallpaper)")
     args = ap.parse_args()
@@ -61,11 +62,13 @@ def main() -> int:
     qml = assemble.stage(HERE / "build" / "qml")
 
     # rendering switches looks: kept in memory, so the settings of a Summit running meanwhile are untouched
-    memory = wall.settings()
+    memory = dict(wall.DEFAULTS) if args.store else wall.settings()
     wall.settings = lambda: dict(memory)
     wall.save_settings = lambda **changes: memory.update(changes) or dict(memory)
     if args.desk:                                 # the gallery asks `wall current` each time it opens
         wall.current = lambda: str(args.desk.resolve())
+    if args.store:
+        backend_module._packaged = lambda: True
     backend = Backend()
     backend.quiet = True
     backend.render_offset = QPoint(-20000, -20000)
@@ -113,6 +116,8 @@ def main() -> int:
         pump(app, 1.0)
         window = next(w for w in app.topLevelWindows()
                       if isinstance(w, QQuickWindow) and w.title() == "Summit Wallpapers settings")
+        window.setMaximumHeight(1200)             # down to the colour card; without this, Windows stops at the screen's height
+        window.setHeight(906)
         pump(app, 1.5, window)
         name = args.out / "settings.png"
         window.grabWindow().save(str(name))
