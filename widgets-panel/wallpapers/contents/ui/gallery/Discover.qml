@@ -121,9 +121,10 @@ Item {
     }
     function reload() { load(query === "" ? topic : query, custom) }
 
-    // The next page. Asked for as the end of the list comes near, and by itself while there is nothing new to show.
+    // The next page. Asked for as the end of the list comes near, and by itself while there is nothing new to show. The
+    // gallery also asks while it is being built: until Discover has been opened, no question goes out.
     function more() {
-        if (loading || failed || trouble !== "") return
+        if (query === "" || loading || failed || trouble !== "") return
         if (steps === null) { survey(); return }
         if (place === null) return
         loading = true

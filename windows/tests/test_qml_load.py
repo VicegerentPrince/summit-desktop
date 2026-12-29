@@ -85,6 +85,8 @@ def test_every_look_loads_on_both_tabs(gallery, view, tab):
     for _ in range(5):
         app.processEvents()
     assert messages == []
+    # Discover has not been opened yet, so nothing has gone to Wallhaven
+    assert QQmlExpression(engine.contextForObject(root), root, "discover.asking.length").evaluate()[0] == 0
 
 
 @pytest.mark.parametrize("upwards", [False, True])

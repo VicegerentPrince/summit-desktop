@@ -170,6 +170,16 @@ def look(js, words, typed=True):
 
 # ---- Wallhaven ----------------------------------------------------------------------------------------------------
 
+def test_nothing_is_asked_before_it_is_opened(desk):
+    """The gallery asks for more as it is built, even when it opens on the library."""
+    sites, root, js = desk
+    js("discover.more()")
+    assert not js("discover.loading") and js("discover.steps === null")
+    js("open = true")
+    until(js, "!discover.loading")
+    assert sites.asked and all(p["q"] for _, p in sites.asked)
+
+
 def test_it_starts_with_a_topic_and_loads_every_page(desk):
     sites, _, js = desk
     sites.add(60, ["mountains"])
