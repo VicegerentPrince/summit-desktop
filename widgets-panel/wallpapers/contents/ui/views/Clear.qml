@@ -26,12 +26,15 @@ FocusScope {
         if (!app) return
         (tab === 0 ? library : discover).view.forceActiveFocus()
         library.showCurrent()
+        chips.fold()
     }
-    Component.onCompleted: desk.tracking = Qt.binding(() => v.morphing || tabs.moving || search.moving)
+    onTabChanged: chips.unfolded = false
+    Component.onCompleted: desk.tracking = Qt.binding(() => v.morphing || tabs.moving || search.moving || chips.moving)
 
     Spring { id: page; target: v.tab; response: 0.46 }
     Spring { id: topics; target: v.tab; response: 0.42 }
 
+    Keys.onEscapePressed: event => { event.accepted = chips.unfolded; chips.unfolded = false }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Tab) { app.tab = 1 - app.tab; event.accepted = true; return }
         if (event.text.length === 1 && event.text >= " " && event.text !== " " && !(event.modifiers & Qt.ControlModifier)) {
@@ -93,15 +96,16 @@ FocusScope {
         }
     }
 
-    // ---- topics
-    ChipRow {
+    // ---- topics; unfolding, they move the pictures down
+    Topics {
         id: chips
         x: v.pad
         y: tabs.y + tabs.height + 10
         width: parent.width - 2 * v.pad
         opacity: topics.value
         visible: opacity > 0.01
-        currentKey: v.app && !v.app.discover.custom ? v.app.discover.query : ""
+        scene: v.desk
+        currentKey: v.app ? v.app.discover.chosen : ""
         model: v.app ? v.app.discover.topics : []
         onPicked: chip => { search.text = ""; v.app.discover.load(chip[1], false) }
     }
@@ -113,7 +117,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.leftMargin: v.pad - 4
         anchors.rightMargin: v.pad - 4
-        y: tabs.y + tabs.height + 12 + topics.value * 44
+        y: tabs.y + tabs.height + 12 + topics.value * (chips.height + 10)
         height: parent.height - y
         clip: true
         layer.enabled: true

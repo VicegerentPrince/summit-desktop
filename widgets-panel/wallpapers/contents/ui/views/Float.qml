@@ -29,8 +29,10 @@ FocusScope {
         (tab === 0 ? library : discover).view.forceActiveFocus()
         library.showCurrent()
         scrolledDown = false
+        topics.fold()
     }
     onTabChanged: {
+        topics.unfolded = false
         scrolledDown = false
         lastY = (tab === 0 ? library : discover).view.contentY
     }
@@ -44,6 +46,7 @@ FocusScope {
     Spring { id: page; target: v.tab; response: 0.46 }
     Spring { id: bar; target: v.tab; response: 0.44; damping: 0.88 }
 
+    Keys.onEscapePressed: event => { event.accepted = topics.unfolded; topics.unfolded = false }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Tab) { app.tab = 1 - app.tab; event.accepted = true; return }
         if (event.text.length === 1 && event.text > " " && !(event.modifiers & Qt.ControlModifier)) {
@@ -123,6 +126,13 @@ FocusScope {
         anchors.fill: parent
     }
 
+    // ---- a press beside the unfolded topics folds them, and does nothing else
+    MouseArea {
+        anchors.fill: parent
+        enabled: topics.unfolded
+        onPressed: topics.unfolded = false
+    }
+
     // ---- title, floating
     Column {
         x: 28; y: 20
@@ -181,19 +191,28 @@ FocusScope {
         }
         Item {
             id: topicBar
-            readonly property real fullWidth: Math.min(v.width - 56 - tabs.width - 10, 640)
+            readonly property real fullWidth: Math.min(v.width - 56 - tabs.width - 10, 668)
             x: tabs.width + 10 * bar.value
+            anchors.bottom: parent.bottom          // unfolding, it grows up over the pictures
             width: Math.max(0.1, bar.value * fullWidth)
-            height: dock.height
+            height: topics.height + 8
             visible: bar.value > 0.02
             opacity: Math.min(1, bar.value * 1.5)
-            Glass { anchors.fill: parent; source: scene }
-            ChipRow {
+            Glass {
+                anchors.fill: parent
+                source: scene
+                radius: 21 + 3 * topics.spread
+                tintAlpha: 0.2 + 0.14 * topics.spread
+                frost: 2.6 + 0.6 * topics.spread
+            }
+            Topics {
+                id: topics
                 x: 6; y: 4
                 width: topicBar.fullWidth - 12
-                height: 34
+                upwards: true
+                scene: scene
                 opacity: Math.max(0, (bar.value - 0.5) * 2)
-                currentKey: v.app && !v.app.discover.custom ? v.app.discover.query : ""
+                currentKey: v.app ? v.app.discover.chosen : ""
                 model: v.app ? v.app.discover.topics : []
                 onPicked: chip => { search.text = ""; v.app.discover.load(chip[1], false) }
             }

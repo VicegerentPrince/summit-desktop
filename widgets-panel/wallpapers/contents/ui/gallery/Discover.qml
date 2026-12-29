@@ -32,6 +32,7 @@ Item {
     property string query: ""              // the topic's search, or what was typed
     property bool custom: false            // it was typed
     property string topic: topics[0][1]    // the last topic, to come back to when a search is cleared
+    property string chosen: ""             // the topic being shown; none during a search, even for a topic's word
     property bool loading: false
     property bool failed: false            // Wallhaven could not be reached
     property string trouble: ""            // "unsafe": not searched for; or Alpha Coders: "key" refused, "limit" reached, "offline"
@@ -108,6 +109,7 @@ Item {
         pause.stop()
         query = q; custom = isCustom
         if (!isCustom) topic = q
+        chosen = isCustom ? "" : q
         words = isCustom ? Search.plain(q) : q
         spare = isCustom ? Search.plainer(words) : ""
         steps = null; step = 0; page = 0; before = 0; barren = 0

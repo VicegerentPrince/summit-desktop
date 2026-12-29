@@ -10,6 +10,8 @@ Item {
     property string tip
     property bool plain: false         // no glass of its own: for buttons that sit on a slab
     property real size: 40
+    property real glyph: 18
+    readonly property alias hovered: hit.containsMouse
     signal clicked()
 
     implicitHeight: size
@@ -41,7 +43,7 @@ Item {
         Kirigami.Icon {
             visible: b.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
-            width: 18; height: 18
+            width: b.glyph; height: b.glyph
             source: b.icon
             isMask: true
             color: "white"

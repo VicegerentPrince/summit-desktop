@@ -28,6 +28,7 @@ FocusScope {
         if (!app) return
         (tab === 0 ? library : discover).view.forceActiveFocus()
         library.showCurrent()
+        chips.fold()
         shown = null
         rest(true)
     }
@@ -51,6 +52,8 @@ FocusScope {
     Spring { id: page; target: v.tab; response: 0.46 }
     Spring { id: topics; target: v.tab; response: 0.44; damping: 0.88 }
 
+    onTabChanged: chips.unfolded = false
+    Keys.onEscapePressed: event => { event.accepted = chips.unfolded; chips.unfolded = false }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Tab) { app.tab = 1 - app.tab; event.accepted = true; return }
         if (event.text.length === 1 && event.text > " " && !(event.modifiers & Qt.ControlModifier)) {
@@ -182,6 +185,13 @@ FocusScope {
         tracking: v.morphing || tabs.moving || search.moving || topics.moving
     }
 
+    // ---- a press on the stage folds the topics again
+    MouseArea {
+        anchors.fill: parent
+        enabled: chips.unfolded
+        onPressed: chips.unfolded = false
+    }
+
     // ---- top
     Segmented {
         id: tabs
@@ -254,15 +264,23 @@ FocusScope {
         anchors.rightMargin: 18
         anchors.bottom: shelf.top
         anchors.bottomMargin: 10
-        height: 34
+        height: chips.height + 6 * chips.spread          // unfolding, they grow up over the stage
         visible: topics.value > 0.02
         opacity: Math.min(1, topics.value * 1.4)
-        Glass { anchors.fill: parent; source: scene }
-        ChipRow {
-            x: 4; y: 0
+        Glass {
+            anchors.fill: parent
+            source: scene
+            radius: 17 + 4 * chips.spread
+            tintAlpha: 0.2 + 0.14 * chips.spread
+            frost: 2.6 + 0.6 * chips.spread
+        }
+        Topics {
+            id: chips
+            x: 4; y: 3 * chips.spread
             width: parent.width - 8
-            height: 34
-            currentKey: v.app && !v.app.discover.custom ? v.app.discover.query : ""
+            upwards: true
+            scene: scene
+            currentKey: v.app ? v.app.discover.chosen : ""
             model: v.app ? v.app.discover.topics : []
             onPicked: chip => { search.text = ""; v.app.discover.load(chip[1], false) }
         }

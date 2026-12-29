@@ -87,6 +87,35 @@ def test_every_look_loads_on_both_tabs(gallery, view, tab):
     assert messages == []
 
 
+@pytest.mark.parametrize("upwards", [False, True])
+@pytest.mark.parametrize("width", [420, 656, 750, 928, 1400])
+def test_every_topic_has_a_place_of_its_own(gallery, width, upwards):
+    """Unfolded, all of them are there, none over another or under the button. Folded, the one you pick is in view."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+    names = QQmlExpression(engine.contextForObject(root), root, "discover.topics").evaluate()[0].toVariant()
+    topics = _create(engine, qml / "gallery" / "Topics.qml", {"width": width, "upwards": upwards, "model": names})
+    app.processEvents()
+
+    def js(code):                             # with the ids inside Topics.qml
+        value = QQmlExpression(engine.contextForObject(topics.childItems()[0]), topics, code).evaluate()[0]
+        return value.toVariant() if hasattr(value, "toVariant") else value
+    chips, button = js("plan.chips"), js("all.width")
+    assert len(chips) == len(names) == 31
+    lines = {}
+    for chip in chips:
+        lines.setdefault(chip["y"], []).append(chip)
+    assert len(lines) == js("plan.lines") and sorted(lines)[-1 if upwards else 0] == 0
+    for y, line in lines.items():
+        assert line[0]["x"] == 0 and line[-1]["x"] + line[-1]["w"] <= width - (button + 8 if y == 0 else 0) + 0.01
+        assert all(a["x"] + a["w"] + 5.99 <= b["x"] for a, b in zip(line, line[1:]))
+        assert all(c["w"] >= c["own"] for c in line)
+    for (label, key), chip in zip([n[:2] for n in names], chips):
+        topics.setProperty("currentKey", key)
+        assert js("slide.target") <= chip["at"] and chip["at"] + chip["own"] <= js("slide.target + shownWidth"), label
+    assert messages == []
+
+
 def test_settings_window_loads(gallery):
     app, engine, qml, backend, messages = gallery
     _create(engine, qml / "Settings.qml")

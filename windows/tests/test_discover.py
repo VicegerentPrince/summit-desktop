@@ -195,6 +195,14 @@ def test_the_largest_come_first_and_none_is_much_smaller_than_the_screen(desk):
     assert js("discover.summary") == "2 pictures, 4K and up"                    # nothing smaller among them
 
 
+def test_a_topics_word_that_was_typed_is_no_topic(desk):
+    """The gallery marks the topic it shows and moves its row there. A search for the same word is not that topic."""
+    _, _, js = desk
+    for words, typed, marked in [("snow", False, "snow"), ("snow", True, ""), ("ben 10", True, ""), ("snow", False, "snow")]:
+        js(f"discover.load({json.dumps(words)}, {json.dumps(typed)})")
+        assert js("discover.chosen") == marked
+
+
 @pytest.mark.parametrize("screen, sizes", [
     ((1366, 768), ["3840x2160", "1920x1080"]), ((1920, 1200), ["3840x2160", "1920x1200"]),
     ((2560, 1440), ["3840x2160", "2560x1440"]), ((2560, 1600), ["3840x2160", "2560x1440"]),
