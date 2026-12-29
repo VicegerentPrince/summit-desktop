@@ -5,15 +5,15 @@ re-runnable, and measured: a new terminal shows its prompt in about 5 ms.
 
 [Install](#install-the-whole-setup) · [Just the pieces](#just-the-pieces) · [Undo](#undo) · [Releases](https://github.com/VicegerentPrince/summit-desktop/releases) · [KDE Store](https://store.kde.org/u/vicegerent-prince) · [Windows](windows/README.md)
 
+**On Plasma?** The complete setup is one download from the KDE Store. Or take [just the pieces](#just-the-pieces) you like.
+
 **On Windows?** [Summit Wallpapers](windows/README.md), this desktop's wallpaper gallery, is free in the Microsoft Store
 for Windows 10 and 11: your pictures and endless 4K photos from Wallhaven, from the notification area.
 
-<p><a href="https://apps.microsoft.com/detail/9N8ZBZV65MTP">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
-    <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download Summit Wallpapers from the Microsoft Store">
-  </picture>
-</a></p>
+<p>
+<a href="https://store.kde.org/p/2377643"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/kde-store-light.svg"><img src="docs/kde-store-dark.svg" width="170" alt="Download Summit from the KDE Store"></picture></a>&nbsp;
+<a href="https://apps.microsoft.com/detail/9N8ZBZV65MTP"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download Summit Wallpapers from the Microsoft Store"></picture></a>
+</p>
 
 ![The Summit desktop: glass cards over a mountain photo, with a teal panel](docs/desktop.jpg)
 
@@ -223,6 +223,8 @@ rebuilt Appearance page. Each card's credits name both authors.
   each photo belongs to its author. The screenshots and videos use wallpapers that ship with KDE
   Plasma: *Mountain* by Andy Betts, *Honeywave* by Ken Vermette and *Scarlet Tree* by axo1otl, all
   CC BY-SA 4.0, and the pictures that show them stay under that licence.
+- The KDE Store button (`docs/kde-store-*.svg`) shows the [KDE logo](https://kde.org/stuff/clipart/), LGPL and a
+  trademark of KDE e.V. Its lettering is drawn from Noto Sans, SIL Open Font License.
 - Breeze (the base of Summit Glass) by the KDE Visual Design Group, LGPL; Summit Glass keeps that licence.
 
 This project is released under the GNU General Public License v3.0, see [LICENSE](LICENSE), except
