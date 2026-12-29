@@ -13,14 +13,14 @@ identity is built in). That run builds it, then installs it on a real Windows 11
 
 **Live since the end of December 2026**, as package 1.3.301, sent on 27 December.
 
-**Next: package 1.3.302.** On a new PC the Library showed Windows' own icons until Summit was started again. Qt's
-folder model shows the folder an app was started in when its own is missing, and the Start menu starts apps in
-System32. The `installed` job had not noticed, because it made the Wallpapers folder itself before it started the app;
-now it starts on a PC without one. In the same update the gallery keeps clear of a taskbar that hides itself, and offers
-to pin Summit to the taskbar, because the tray icon starts out behind the ^, where few people look, and to Windows every
-new version of a Store app is a new icon. No app may pin itself: the gallery's **Pin** has Windows ask the user
-(`TaskbarManager`, open to every app since KB5074105 of January 2026, with no permission to apply for).
-`summit_wallpapers/taskbar.py` has the details.
+**Sent on 29 December 2026: package 1.3.302.** On a new PC the Library showed Windows' own icons until Summit was
+started again. Qt's folder model shows the folder an app was started in when its own is missing, and the Start menu
+starts apps in System32. The `installed` job had not noticed, because it made the Wallpapers folder itself before it
+started the app; now it starts on a PC without one. In the same update the gallery keeps clear of a taskbar that hides
+itself, and offers to pin Summit to the taskbar, because the tray icon starts out behind the ^, where few people look,
+and to Windows every new version of a Store app is a new icon. No app may pin itself: the gallery's **Pin** has
+Windows ask the user (`TaskbarManager`, open to every app since KB5074105 of January 2026, with no permission to apply
+for). `summit_wallpapers/taskbar.py` has the details.
 
 **21 December 2026:** 1.3.3 sent. **24 December:** refused, policy 10.6.3, for the restricted capability
 `unvirtualizedResources` (writing to the real registry and AppData instead of the package's private copy). Nothing
@@ -45,7 +45,7 @@ and cuts off the rest. The notes for certification take 6,000.
 Submission options › "Why do you need the runFullTrust capability?" (500 characters at most):
 
 ```text
-Desktop Win32 app (Python + Qt 6, packaged as MSIX) that lives in the notification area. Full trust is needed for: its tray icon (Shell_NotifyIcon); IDesktopWallpaper (COM) to set each monitor's wallpaper; RegisterHotKey for its gallery shortcut; raw mouse input only while the pointer is over its own tray icon, so scrolling there changes the wallpaper; WM_SETTINGCHANGE to follow wallpaper and theme changes. No drivers, services or admin rights. Source: github.com/VicegerentPrince/summit-desktop
+Desktop Win32 app (Python + Qt 6, MSIX) in the notification area. Full trust is needed for: its tray icon (Shell_NotifyIcon); IDesktopWallpaper (COM) to set each monitor's wallpaper; RegisterHotKey for its gallery shortcut; raw mouse input only while the pointer is on its own tray icon or taskbar button (found by UI Automation), so scrolling there changes the wallpaper; WM_SETTINGCHANGE to follow the theme. No drivers, services or admin rights. Source: github.com/VicegerentPrince/summit-desktop
 ```
 
 ## Notes for certification
@@ -66,7 +66,7 @@ HOW TO TEST
 2. Open the Discover tab: it shows top-rated photos from wallhaven.cc (internet needed; safe-for-work content only). Click one: it is downloaded and becomes the desktop wallpaper.
 3. Click the mountain icon to open or close the gallery. Scroll the mouse wheel over it to step through your pictures; middle-click it for a random one.
 4. Right-click the icon for the menu: Settings, Open the Wallpapers folder, Quit.
-5. In the gallery, click Pin next to "Keep Summit on your taskbar" and answer Yes to Windows: the mountain is on the taskbar. Click it to open or close the gallery, scroll on it to change the wallpaper, right-click it for Random wallpaper, Next wallpaper and Settings.
+5. On Windows 11 from build 26100.7705 or 26200.7705 on, the gallery shows "Keep Summit on your taskbar": click Pin and answer Yes to Windows. Click the mountain on the taskbar to open or close the gallery, scroll on it to change the wallpaper, right-click it for Random wallpaper, Next wallpaper and Settings. On an older Windows the gallery does not offer this.
 No account or sign-in is needed.
 
 WHAT IT CHANGES IN WINDOWS
@@ -99,7 +99,7 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
   - Your library: every picture in Pictures\Wallpapers. Drop one in and it shows up.
   - Discover: top-rated photos from Wallhaven by topic or search, at your screen's resolution and never below 4K. Safe for work only.
   - Click a picture and it is your desktop and lock screen. Scroll on the tray icon to step through your pictures; middle-click for a random one; a shortcut (Win+Ctrl+W by default) opens the gallery.
-  - Pin the mountain to your taskbar: click it for the gallery, scroll on it to change the wallpaper.
+  - On Windows 11, pin the mountain to your taskbar: click it for the gallery, scroll on it to change the wallpaper.
   - Change automatically: every hour, every day or each time you sign in, from your library or a new top-rated photo each time.
   - Favourite pictures, or never show one again. Several screens: a picture per screen.
   - Optional: the accent colour from each wallpaper, checked for readable contrast in dark and light mode (Windows 11 24H2 and later).
@@ -111,7 +111,7 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
 - **What's new in this version:**
 
   ```text
-  - New: keep Summit on your taskbar. Click Pin in the gallery, and say Yes when Windows asks. Click the mountain there for the gallery, scroll on it to change the wallpaper, right-click it for more.
+  - New on Windows 11: keep Summit on your taskbar. Click Pin in the gallery, and say Yes when Windows asks. Click the mountain there for the gallery, scroll on it to change the wallpaper, right-click it for more.
   - Your Library shows your own pictures from the very first start. On a new PC it could show Windows' own icons until Summit was started again.
   - The gallery opens at once when you click Summit in Start or on the taskbar.
   - If your taskbar hides itself, the gallery opens above the place where it comes up.
@@ -120,4 +120,6 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
   - A picture that is still being copied into the folder appears as soon as it is there.
   ```
 
-- **Search terms:** 4K wallpapers, wallpaper, wallhaven, wallpaper changer, lock screen, accent color, desktop background
+- **Search terms:** 4k wallpapers, wallpaper, wallhaven, wallpaper changer, lock screen, accent color, desktop background
+  (the Keywords box takes one word at a time, and only when Enter comes a second or two after typing. One that Microsoft
+  suggests must be clicked in its list. After saving, open the page again and look: 1.3.301 went out without any)
