@@ -13,6 +13,10 @@ identity is built in). That run builds it, then installs it on a real Windows 11
 
 **Live since the end of December 2026**, first as package 1.3.301, sent on 27 December.
 
+**Sent on 30 December 2026: package 1.3.400**, Summit 1.3.4. Discover finds many more pictures and loads them by itself,
+in 31 topics; an Alpha Coders key of the user's own is optional; Undo in the Library works. The four screenshots and
+the picture at the top are new too: one of the old ones said "never below 4K".
+
 **29 December 2026: package 1.3.302**, sent and live on the same day. On a new PC the Library showed Windows' own icons until Summit was
 started again. Qt's folder model shows the folder an app was started in when its own is missing, and the Start menu
 starts apps in System32. The `installed` job had not noticed, because it made the Wallpapers folder itself before it
