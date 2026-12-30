@@ -24,6 +24,7 @@ def test_gallery_paths_round_trip():
     original = "C:\\Users\\me\\Pictures\\Wallpapers\\wallhaven-abc.jpg"
     assert url_path(original) == "/C:/Users/me/Pictures/Wallpapers/wallhaven-abc.jpg"
     assert wall.os_path(url_path(original)) == original
+    assert url_path("c" + original[1:]) == url_path(original)
 
 
 # ---- the library and switching ------------------------------------------------------------------------------------

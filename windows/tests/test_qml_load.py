@@ -16,7 +16,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
 
 import assemble
-from summit_wallpapers.backend import Backend
+from summit_wallpapers.backend import Backend, url_path
 
 
 class QuietBackend(Backend):
@@ -319,6 +319,39 @@ def test_the_library_stands_on_glass_the_first_time(gallery, tmp_path, before):
         assert js("grid.cacheBuffer") > 0
     # the thumbnails are not where the app keeps its own: it took the pictures
     messages[:] = [m for m in messages if "Cannot open" not in m]
+    assert messages == []
+
+
+def test_undo_leads_to_the_picture_before(gallery, tmp_path):
+    """...and not to the one just picked: Qt's folder model spells its drive small (c:/…), Windows large."""
+    app, engine, qml, backend, messages = gallery
+    root = engine.rootObjects()[0]
+
+    def js(code):
+        run = QQmlExpression(engine.contextForObject(root), root, code)
+        value = run.evaluate()[0]
+        assert not run.hasError(), run.error().toString()
+        return value
+    assert js("urlPath('c:/x/y.jpg')") == url_path("C:\\x\\y.jpg") == url_path("c:\\x\\y.jpg") == "/C:/x/y.jpg"
+    image = QImage(64, 36, QImage.Format_RGB32)
+    image.fill(QColor("teal"))
+    assert all(image.save(str(tmp_path / name)) for name in ("a.png", "b.png"))
+    a, b = (url_path(str(tmp_path / name)) for name in ("a.png", "b.png"))
+    picked = (tmp_path / "b.png").as_posix()
+    picked = picked[0].lower() + picked[1:]
+    try:
+        js(f"current = '{a}'; previous = ''")
+        js(f"use('{picked}')")
+        backend.done.emit("set", 0, b, "")
+        backend.wallpaperChanged.emit(b)                 # Windows says so too
+        assert (js("current"), js("previous"), js("toastUndo")) == (b, a, True)
+        backend.calls.clear()
+        js(f"use('{picked}')")                           # in use already: nothing to change, nothing to take back
+        assert (backend.calls, js("previous")) == ([], a)
+        js("undo()")
+        assert (backend.calls, js("current")) == ([(["set", a], "set")], a)
+    finally:
+        js("current = ''; previous = ''; toastText = ''; toastUndo = false; inFlight = ({})")
     assert messages == []
 
 

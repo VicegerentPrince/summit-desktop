@@ -32,11 +32,12 @@ SWITCH_TAGS = {"set", "step", "random", "auto", "screen"}
 
 
 def url_path(path: str) -> str:
-    """C:\\x\\y.jpg -> /C:/x/y.jpg: the form the gallery puts after "file://" (it was written for Linux paths)."""
+    """C:\\x\\y.jpg -> /C:/x/y.jpg: the form the gallery puts after "file://" (it was written for Linux paths). The
+    drive is always a capital, as in Main.qml's urlPath: the gallery compares exactly."""
     if not path:
         return ""
     p = str(path).replace("\\", "/")
-    return "/" + p if len(p) > 1 and p[1] == ":" else p
+    return "/" + p[0].upper() + p[1:] if len(p) > 1 and p[1] == ":" else p
 
 
 def _folder_url(path: str) -> str:

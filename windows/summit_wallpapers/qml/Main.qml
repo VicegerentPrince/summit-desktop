@@ -108,8 +108,9 @@ Item {
     }
     Timer { id: toastTimer; interval: 6000; onTriggered: root.toastText = "" }
 
-    // the gallery hands over its own file paths (C:/…); kept in the /C:/… form throughout
-    function urlPath(path) { return /^[A-Za-z]:/.test(path) ? "/" + path : path }
+    // The gallery hands over its own file paths; kept in the /C:/… form throughout. Qt's folder model spells the drive
+    // small (c:/…) and Windows large: taken for two pictures, Undo would lead to the one just picked.
+    function urlPath(path) { return /^[A-Za-z]:/.test(path) ? "/" + path[0].toUpperCase() + path.slice(1) : path }
     // and as an address: a # or a % in a name stays part of the name ("Nature #12.jpg")
     function fileUrl(path) { return "file://" + encodeURI(path).replace(/#/g, "%23") }
 
