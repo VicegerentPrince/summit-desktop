@@ -34,7 +34,7 @@ stays blank.
 - **Tags:** plasma6, dotfiles, kitty, zsh, glass
 - **Store page:** https://store.kde.org/p/2377643
 - **Logo:** summit-desktop.jpg
-- **Pictures:** summit-desktop.jpg, summit-terminal.png, second-screen.jpg, wallpapers-gallery.png, glass-panel-before-after.png
+- **Pictures:** summit-desktop.jpg, summit-terminal.png, second-screen.jpg, wallpapers-gallery.jpg, glass-panel-before-after.png
 
 **Description:**
 
@@ -178,8 +178,9 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, wallpaper, wallhaven, panel
 - **Store page:** https://store.kde.org/p/2383400
-- **Logo:** wallpapers-gallery.png
-- **Pictures:** wallpapers-gallery.png, summit-desktop.jpg, wallpapers-desktop-card.jpg (the card at 1.9 scale)
+- **Logo:** wallpapers-gallery.jpg
+- **Pictures:** wallpapers-gallery.jpg (the look Float), wallpapers-clear.jpg, wallpapers-stage.jpg, wallpapers-desktop-card.jpg
+  (the card at 1.9 scale), summit-desktop.jpg. The first three show Discover over *Mountain*, a wallpaper from Plasma
 
 **Description:**
 
