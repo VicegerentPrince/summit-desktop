@@ -289,10 +289,10 @@ def test_the_library_stands_on_glass_the_first_time(gallery, tmp_path, before):
     app, engine, qml, backend, messages = gallery
     root = engine.rootObjects()[0]
     names = [f"{n}.png" for n in range(30)]
+    image = QImage(64, 36, QImage.Format_RGB32)
+    image.fill(QColor("teal"))
+    (tmp_path / "thumbs").mkdir()
     if before:
-        image = QImage(64, 36, QImage.Format_RGB32)
-        image.fill(QColor("teal"))
-        (tmp_path / "thumbs").mkdir()
         assert all(image.save(str(tmp_path / "thumbs" / name.replace(".png", ".jpg"))) for name in names)
     source = QQuickItem(root)
     _alive.append(source)
@@ -317,6 +317,16 @@ def test_the_library_stands_on_glass_the_first_time(gallery, tmp_path, before):
             came = js("awaited === 0")
             app.processEvents()
         assert js("grid.cacheBuffer") > 0
+        tile = "grid.itemAtIndex(0)"
+        if before:
+            assert js(f"{tile}.picture == {tile}.small")
+        else:                                 # its thumbnail is made only now: loading that one too would make it blink
+            name, picture = js(f"{tile}.fileBaseName"), js(f"String({tile}.picture)")
+            assert image.save(str(tmp_path / "thumbs" / f"{name}.jpg"))
+            while not js(f"app.thumbSet['{name}'] === true"):
+                assert time.monotonic() < end
+                app.processEvents()
+            assert js(f"{tile}.small") != "" and js(f"String({tile}.picture)") == picture
     # the thumbnails are not where the app keeps its own: it took the pictures
     messages[:] = [m for m in messages if "Cannot open" not in m]
     assert messages == []

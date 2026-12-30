@@ -114,7 +114,7 @@ Item {
             readonly property bool awaited: slow && !arrived && gallery.inView(index)
             property bool counted: false
             onAwaitedChanged: gallery.count(this, awaited)
-            Component.onCompleted: slow = !gallery.app.thumbSet[fileBaseName]
+            Component.onCompleted: slow = small === ""
             Component.onDestruction: gallery.count(this, false)
             onGlass: slow && panes.source !== null
             width: grid.cellWidth - gallery.gap
@@ -124,8 +124,13 @@ Item {
             markLayer: gallery.markLayer ? marks : null
             markOrigin: Qt.point(grid.x + grid.contentItem.x, grid.y + grid.contentItem.y)
             decodeWidth: gallery.decodeWidth
-            picture: gallery.app.thumbSet[fileBaseName] ? gallery.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : fileUrl
-            fallback: fileUrl    // a picture dropped in by hand has no thumbnail yet
+            // A picture dropped in by hand has no thumbnail yet, and the first time none has. It is made while the gallery is
+            // open; the picture that is there by then stays, for loading the other one would make it blink.
+            readonly property string small: gallery.app.thumbSet[fileBaseName] ? gallery.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : ""
+            property bool stays: false
+            onReadyChanged: if (ready && small === "") stays = true
+            picture: small !== "" && !stays ? small : fileUrl
+            fallback: fileUrl
             isFocus: grid.activeFocus && grid.currentIndex === index
             onChosen: gallery.app.use(filePath)
             onPeeked: gallery.peeked({ thumb: picture, width: gallery.decodeWidth, full: fileUrl, path: filePath, size: fileSize,

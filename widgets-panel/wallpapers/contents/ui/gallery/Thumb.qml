@@ -29,6 +29,7 @@ Item {
     readonly property alias hovered: hit.containsMouse
     readonly property double born: Date.now()
     property bool arrived: picture == "" && fallback == ""      // all of it is there, or it never will be
+    readonly property bool ready: image.status === Image.Ready
 
     z: hit.containsMouse ? 3 : 1
     onHoveredChanged: if (hovered) peeked()
