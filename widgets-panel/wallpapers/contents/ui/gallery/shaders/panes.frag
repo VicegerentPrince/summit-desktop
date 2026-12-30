@@ -99,8 +99,8 @@ void main() {
     float side = clamp((now - dot(middle, way)) / (0.5 * pane.x), -1.0, 1.0);
     vec3 band = exp(-2.0 * pow(vec3(from) + vec3(0.05, 0.0, -0.05) * (1.0 + 2.0 * x), vec3(2.0)));
     float rim = edge * (0.35 + 0.65 * max(dot(n, way * side), 0.0));
-    col += glow * band * (0.12 + 0.07 * exp(-60.0 * (from - 0.22) * (from - 0.22)));
-    col += glow * exp(-0.9 * from * from) * rim * 0.9;
+    vec3 passing = band * (0.14 + 0.08 * exp(-60.0 * (from - 0.22) * (from - 0.22))) + exp(-0.9 * from * from) * rim * 0.9;
+    col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - glow * min(passing, 1.0));      // never burnt out
 
     col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;      // no banding
     fragColor = vec4(clamp(col, 0.0, 1.0) * mask, mask) * qt_Opacity;
