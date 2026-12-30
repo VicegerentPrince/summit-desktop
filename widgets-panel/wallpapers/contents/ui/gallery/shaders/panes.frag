@@ -97,7 +97,7 @@ void main() {
     float now = mix(-1.5 * reach, whole + 1.5 * reach, light);
     float from = (dot(at, way) - now) / reach;
     float side = clamp((now - dot(middle, way)) / (0.5 * pane.x), -1.0, 1.0);
-    vec3 band = exp(-2.0 * pow(vec3(from) + vec3(0.05, 0.0, -0.05) * (1.0 + 2.0 * x), vec3(2.0)));
+    vec3 off = vec3(from) + vec3(0.05, 0.0, -0.05) * (1.0 + 2.0 * x), band = exp(-2.0 * off * off);
     float rim = edge * (0.35 + 0.65 * max(dot(n, way * side), 0.0));
     vec3 passing = band * (0.14 + 0.08 * exp(-60.0 * (from - 0.22) * (from - 0.22))) + exp(-0.9 * from * from) * rim * 0.9;
     col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - glow * min(passing, 1.0));      // never burnt out
