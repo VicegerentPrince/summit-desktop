@@ -358,7 +358,11 @@ Item {
                 radius: card.tileRadius
                 tone: card.inkAt(0.08)
                 decodeSize: card.decodeSize
-                picture: card.thumbsHold && card.app.thumbSet[fileBaseName] ? card.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : fileUrl
+                // its thumbnail may be made while it shows; the picture that is there by then stays, or it would blink
+                readonly property string small: card.thumbsHold && card.app.thumbSet[fileBaseName] ? card.app.thumbs + encodeURIComponent(fileBaseName) + ".jpg" : ""
+                property bool stays: false
+                onReadyChanged: if (ready && small === "") stays = true
+                picture: small !== "" && !stays ? small : fileUrl
                 fallback: fileUrl
                 onPressed: card.wasOpen = card.app.open
                 onClicked: middle ? card.openGallery() : card.pick(index)

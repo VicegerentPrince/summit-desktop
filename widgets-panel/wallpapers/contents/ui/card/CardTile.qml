@@ -19,6 +19,7 @@ Item {
 
     readonly property alias hovered: hit.containsMouse
     readonly property double born: Date.now()
+    readonly property bool ready: image.status === Image.Ready
 
     Item {
         id: face
