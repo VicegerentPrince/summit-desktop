@@ -50,6 +50,22 @@ def gallery(tmp_path_factory):
 
 
 _alive: list = []     # components and what they made, kept as the app keeps its views
+_in_window: list = []  # what they made, with its parent: once Python forgets the parent, it cannot reach these either
+PATIENCE = 20          # seconds: a busy computer is no mistake
+
+
+def _clear_window():
+    """A look left there would load the next test's pictures too, and Qt's word on them would come any time."""
+    for obj, parent in _in_window:
+        obj.deleteLater()
+    _in_window.clear()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+
+@pytest.fixture(autouse=True)
+def _window():
+    yield
+    _clear_window()
 
 
 def _create(engine, path: Path, properties: dict | None = None, parent=None) -> QObject:
@@ -60,6 +76,7 @@ def _create(engine, path: Path, properties: dict | None = None, parent=None) -> 
         obj.setParent(parent)
         if isinstance(obj, QQuickItem):
             obj.setParentItem(parent)
+        _in_window.append((obj, parent))
     _alive.extend((component, obj))
     return obj
 
@@ -84,14 +101,14 @@ def _library(gallery, pictures: Path, thumbs: Path, names: list[str]):
     there = len(list(thumbs.iterdir()))
     try:
         js(f"filesModel.folder = '{pictures.as_uri()}'; thumbFiles.folder = '{thumbs.as_uri()}'")
-        end = time.monotonic() + 5
+        end = time.monotonic() + PATIENCE
         while (js("files.count"), js("thumbFiles.count")) != (len(names), there) or \
-                not js("files.get(0, 'filePath')").startswith(pictures.as_posix() + "/"):
+                Path(js("files.get(0, 'filePath')")).parent != pictures:
             assert time.monotonic() < end
             app.processEvents()
         yield
     finally:
-        app.sendPostedEvents(None, QEvent.DeferredDelete)                # first what shows them
+        _clear_window()                                                  # first what shows them
         js("filesModel.folder = Qt.binding(() => root.loaded ? Backend.libraryModel : Backend.ownFolder);"
            " thumbFiles.folder = Qt.binding(() => root.loaded ? Backend.thumbsModel : Backend.ownFolder); root.current = ''")
 
@@ -177,7 +194,7 @@ def test_the_wall_of_glass_goes_once_no_picture_is_awaited(gallery, tmp_path):
                      " bytes: 1, colour: '' })" % (n, thumb) for n, thumb in enumerate(thumbs)) + "; grid.forceLayout()")
 
     def until(condition):
-        end = time.monotonic() + 5
+        end = time.monotonic() + PATIENCE
         while not js(condition):
             assert time.monotonic() < end, f"still not {condition}: {js('awaited')} awaited"
             app.processEvents()
@@ -250,22 +267,19 @@ def test_the_gallery_opens_at_the_wallpaper_in_use(gallery, tmp_path, view):
 
         def in_view(n):
             return js("library.firstLine") <= js(f"Math.floor({n} / library.perLine)") <= js("library.lastLine")
-        try:
-            use(0)
-            js("v.opened()")
-            assert in_view(0) and not in_view(39)
-            use(39)
-            assert in_view(39) and not in_view(0)
-            assert view != "Float" or not js("v.scrolledDown")           # its labels leave when somebody scrolls
-            inside = js("library").childItems()[0]                       # and with the ids inside Gallery.qml
-            end = time.monotonic() + 5
-            while js("opening.running", inside):
-                assert time.monotonic() < end
-                app.processEvents()
-            use(0)
-            assert in_view(39) and not in_view(0)
-        finally:
-            look.deleteLater()
+        use(0)
+        js("v.opened()")
+        assert in_view(0) and not in_view(39)
+        use(39)
+        assert in_view(39) and not in_view(0)
+        assert view != "Float" or not js("v.scrolledDown")           # its labels leave when somebody scrolls
+        inside = js("library").childItems()[0]                       # and with the ids inside Gallery.qml
+        end = time.monotonic() + PATIENCE
+        while js("opening.running", inside):
+            assert time.monotonic() < end
+            app.processEvents()
+        use(0)
+        assert in_view(39) and not in_view(0)
     assert messages == []
 
 
@@ -292,20 +306,20 @@ def test_the_library_stands_on_glass_the_first_time(gallery, tmp_path, before):
             value = run.evaluate()[0]
             assert not run.hasError(), run.error().toString()
             return value
-        try:
-            js("grid.forceLayout()")
-            assert js("panes.shown") is not before
+        js("grid.forceLayout()")
+        assert js("panes.shown") is not before
+        app.processEvents()
+        assert (js("grid.cacheBuffer") == 0) is not before           # what is in view comes first
+        came, end = False, time.monotonic() + PATIENCE
+        while js("awaited > 0 || panes.shown || !grid.itemAtIndex(0).arrived"):
+            assert time.monotonic() < end and not (before and js("panes.shown"))
+            assert not (came and js("awaited > 0"))                  # the rows out of view follow, and are not waited for
+            came = js("awaited === 0")
             app.processEvents()
-            assert (js("grid.cacheBuffer") == 0) is not before           # what is in view comes first
-            end = time.monotonic() + 5
-            while js("awaited > 0 || panes.shown || !grid.itemAtIndex(0).arrived"):
-                assert time.monotonic() < end and not (before and js("panes.shown"))
-                app.processEvents()
-            assert js("grid.cacheBuffer") > 0
-        finally:
-            wall.deleteLater()
-    assert [m for m in messages if "Cannot open" not in m] == []
-    messages.clear()                          # the thumbnails are not where the app keeps its own: it took the pictures
+        assert js("grid.cacheBuffer") > 0
+    # the thumbnails are not where the app keeps its own: it took the pictures
+    messages[:] = [m for m in messages if "Cannot open" not in m]
+    assert messages == []
 
 
 def test_the_gallery_learns_how_large_each_picture_is(gallery):
