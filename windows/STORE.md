@@ -11,9 +11,9 @@ identity is built in). That run builds it, then installs it on a real Windows 11
 
 ## What happened so far
 
-**Live since the end of December 2026**, as package 1.3.301, sent on 27 December.
+**Live since the end of December 2026**, first as package 1.3.301, sent on 27 December.
 
-**Sent on 29 December 2026: package 1.3.302.** On a new PC the Library showed Windows' own icons until Summit was
+**29 December 2026: package 1.3.302**, sent and live on the same day. On a new PC the Library showed Windows' own icons until Summit was
 started again. Qt's folder model shows the folder an app was started in when its own is missing, and the Start menu
 starts apps in System32. The `installed` job had not noticed, because it made the Wallpapers folder itself before it
 started the app; now it starts on a PC without one. In the same update the gallery keeps clear of a taskbar that hides
@@ -53,10 +53,11 @@ Desktop Win32 app (Python + Qt 6, MSIX) in the notification area. Full trust is 
 Supplemental info › Additional Testing Information:
 
 ```text
-CHANGED IN THIS PACKAGE, 1.3.302.0
-Fixed: on a PC without a Pictures\Wallpapers folder, the Library tab showed icons from the Windows folder until the app was started again. It now shows the user's own pictures from the first start.
-New: the gallery offers to pin the app to the taskbar ("Keep Summit on your taskbar"). Only a click on Pin asks, through TaskbarManager.RequestPinCurrentAppAsync; Windows then asks the user, and nothing is pinned without their Yes. The x removes the offer for good.
-The capabilities are the same as in 1.3.301.0: internetClient and runFullTrust.
+CHANGED IN THIS PACKAGE, 1.3.400.0
+Discover finds more pictures: it asks wallhaven.cc for 4K first, then for smaller ones, and loads more as the user scrolls. 31 topics instead of 15. As before, it asks for safe-for-work content only.
+New and optional: Settings > Discover has a field for the user's own Alpha Coders API key. Only with a key does the app also search alphacoders.com. Without one it never contacts that site. The privacy policy describes it.
+Fixed: Undo, after picking a picture in the Library, set the same picture again instead of the one before.
+The capabilities are the same as in 1.3.302.0: internetClient and runFullTrust.
 
 WHERE THE APP IS
 Summit Wallpapers has no main window. It lives in the notification area (system tray) as a mountain icon. Starting it from the Start menu opens its wallpaper gallery above the taskbar. If you do not see the icon, it is in the hidden-icons menu (the ^ arrow next to the clock).
@@ -82,13 +83,12 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
 ## Store listing
 
 - **Privacy policy URL:** https://github.com/VicegerentPrince/summit-desktop/blob/main/windows/PRIVACY.md
-  (the listing of 1.3.301 still names the branch `windows-wallpapers`: delete that branch once 1.3.302 is live, not
-  before, or the link in the Store is dead)
+  (it names `main` since 1.3.302; the branch `windows-wallpapers`, which the first listing named, is no longer needed)
 - **Category:** Personalization › Wallpaper + lock screens
 - **Short description:**
 
   ```text
-  A glass wallpaper gallery in your notification area: your own pictures plus endless top-rated 4K photos.
+  A glass wallpaper gallery in your notification area: your own pictures plus endless top-rated ones, 4K first.
   ```
 
 - **Description:**
@@ -111,13 +111,14 @@ Source code (GPL-3.0): https://github.com/VicegerentPrince/summit-desktop/tree/m
 - **What's new in this version:**
 
   ```text
-  - New on Windows 11: keep Summit on your taskbar. Click Pin in the gallery, and say Yes when Windows asks. Click the mountain there for the gallery, scroll on it to change the wallpaper, right-click it for more.
-  - Your Library shows your own pictures from the very first start. On a new PC it could show Windows' own icons until Summit was started again.
-  - The gallery opens at once when you click Summit in Start or on the taskbar.
-  - If your taskbar hides itself, the gallery opens above the place where it comes up.
-  - Scrolling changes the wallpaper only while the pointer is on the mountain, not when another window covers it.
-  - Pictures with a # or a % in their name work everywhere in the gallery.
-  - A picture that is still being copied into the folder appears as soon as it is there.
+  - Discover finds many more pictures: 4K first, then smaller ones. The next ones load by themselves as you scroll.
+  - 31 topics instead of 15. See all of them at once, or move along the row with the wheel, a touchpad, the arrows or by dragging.
+  - A search for a name finds that name, not every picture with one of its words.
+  - Panes of glass show where pictures are still on their way.
+  - Optional: with a free Alpha Coders key of your own (Settings › Discover), Discover searches that site too.
+  - Stage says how large each picture in your Library is.
+  - Undo works again after you pick a picture in your Library: it brings back the one before.
+  - Pictures no longer blink the first time your Library opens.
   ```
 
 - **Search terms:** 4k wallpapers, wallpaper, wallhaven, wallpaper changer, lock screen, accent color, desktop background

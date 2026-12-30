@@ -1,7 +1,7 @@
 # Summit Wallpapers for Windows
 
-**A glass wallpaper gallery in your notification area.** Your own pictures, plus endless top-rated 4K photos
-from Wallhaven. Click one and it is your desktop and lock screen. Free and open source, with no ads, no account
+**A glass wallpaper gallery in your notification area.** Your own pictures, plus endless top-rated ones
+from Wallhaven, 4K first. Click one and it is your desktop and lock screen. Free and open source, with no ads, no account
 and no telemetry.
 
 <p><a href="https://apps.microsoft.com/detail/9N8ZBZV65MTP">
@@ -11,7 +11,7 @@ and no telemetry.
   </picture>
 </a></p>
 
-![The gallery on Windows 11: Discover's 4K photos as cards on clear glass](docs/clear-discover.webp)
+![The gallery on Windows 11: Discover's photos as cards on clear glass](docs/clear-discover.webp)
 
 This is the wallpaper gallery from [Summit](../README.md), a glass desktop for KDE Plasma, running on Windows
 10 and 11. It is the same gallery: Windows takes its QML straight from the Plasma widget at build time.

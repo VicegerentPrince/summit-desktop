@@ -8,7 +8,7 @@ re-runnable, and measured: a new terminal shows its prompt in about 5 ms.
 **On Plasma?** The complete setup is one download from the KDE Store. Or take [just the pieces](#just-the-pieces) you like.
 
 **On Windows?** [Summit Wallpapers](windows/README.md), this desktop's wallpaper gallery, is free in the Microsoft Store
-for Windows 10 and 11: your pictures and endless 4K photos from Wallhaven, from the notification area.
+for Windows 10 and 11: your pictures and endless top-rated ones from Wallhaven, from the notification area.
 
 <p>
 <a href="https://store.kde.org/p/2377643"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/kde-store-light.svg"><img src="docs/kde-store-dark.svg" width="170" alt="Download Summit from the KDE Store"></picture></a>&nbsp;
@@ -106,12 +106,12 @@ Each of these works without the rest of the setup. Download it from the
 
 | | file | how |
 |---|---|---|
-| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.3.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel or the desktop. |
+| **Vitals**, **Claude Usage**, **Projects**, **GitHub**, **Wallpapers** | `summit-vitals-1.3.4.plasmoid` and so on | `kpackagetool6 -t Plasma/Applet -i <file>` (`-u` to upgrade), then right-click the desktop › Add Widgets. Wallpapers goes on your panel or the desktop. |
 | **Summit** colour scheme | `Summit.colors` | System Settings › Colours › Install from File |
-| **Summit Glass** Plasma style | `summit-glass-1.3.3.tar.gz` | System Settings › Plasma Style › Install from File |
+| **Summit Glass** Plasma style | `summit-glass-1.3.4.tar.gz` | System Settings › Plasma Style › Install from File |
 
 The release also carries the Clock, Calendar, Weather, Music and Timer cards with Summit's changes
-(`summit-timer-1.3.3.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
+(`summit-timer-1.3.4.plasmoid` and so on). They keep Jack Faith's widget ids, so each one replaces his
 version of that card.
 
 The [whole desktop](https://store.kde.org/p/2377643), [Vitals](https://store.kde.org/p/2377656), [Claude Usage](https://store.kde.org/p/2383397), [Projects](https://store.kde.org/p/2383398), [GitHub](https://store.kde.org/p/2383399), [Wallpapers](https://store.kde.org/p/2383400), the [colour scheme](https://store.kde.org/p/2383401) and [Summit Glass](https://store.kde.org/p/2383402)

@@ -4,8 +4,8 @@ The eight products for https://store.kde.org, with every field of the add form
 (https://store.kde.org/product/add). All eight are live. Build the files with `store/build.sh` (they land in `dist/`); the pictures are in `store/images/`.
 
 The same for every product:
-- **Version:** `1.3.3`. Summit Desktop and Summit Wallpapers have the 1.3.3 file: 1.3.2 and 1.3.3 changed
-  only the Wallpapers widget. The other six still carry 1.3.0 (1.3.1 changed only the terminal).
+- **Version:** `1.3.4`. Summit Desktop and Summit Wallpapers have the 1.3.4 file: 1.3.2, 1.3.3 and 1.3.4
+  changed only the Wallpapers widget. The other six still carry 1.3.0 (1.3.1 changed only the terminal).
 - **Link to Source/Code** and **Link to your product homepage:** https://github.com/VicegerentPrince/summit-desktop
 - **Product Logo:** a picture of the product, listed for each one below. Plasma's "Get New" windows use it
   as the thumbnail. The page itself opens on the first gallery picture, so that one shows the product in use.
@@ -28,7 +28,7 @@ stays blank.
 ## 1. Summit Desktop
 
 - **Category:** Various Plasma 6 Improvements
-- **File:** `summit-desktop-1.3.3.tar.gz`
+- **File:** `summit-desktop-1.3.4.tar.gz`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, dotfiles, kitty, zsh, glass
@@ -45,7 +45,7 @@ The complete Summit setup in one download: desktop, panel, widgets, terminal, sh
 
 Desktop
 - Liquid Glass clock, calendar, weather, music and timer widgets by Jack Faith (jaxparrow07), installed from his GitHub at a pinned version with fixes and new features: the clock no longer redraws at 60 fps (23% of a CPU core down to under 1%), the music widget uses a quarter of the CPU and goes quiet when nothing is playing, the timer's wheels melt into a ring when you press Play, and the glass no longer turns black after login.
-- More cards in the same glass: Vitals (pick your figures: CPU, GPU, memory, swap, disk), Claude Usage (Claude Code plan limits), Projects (your latest git projects), GitHub (builds, pull requests, what needs you) and a Wallpapers gallery for the panel or the desktop with endless Wallhaven photos at your screen's resolution.
+- More cards in the same glass: Vitals (pick your figures: CPU, GPU, memory, swap, disk), Claude Usage (Claude Code plan limits), Projects (your latest git projects), GitHub (builds, pull requests, what needs you) and a Wallpapers gallery for the panel or the desktop with endless Wallhaven pictures, 4K first, in 31 topics or by search.
 - Every card moves only when something changes, so a card at rest costs nothing. Clear Liquid or soft Frosted glass, with sliders, on each card's Appearance page.
 - The accent colour follows your wallpaper, picked in a perceptual colour space and checked for readable contrast (WCAG AA) in your colour scheme.
 - Summit colour scheme, Summit Glass panel, Papirus icons with teal folders, Bibata cursor, Inter and JetBrains Mono.
@@ -71,7 +71,7 @@ Source and issues: https://github.com/VicegerentPrince/summit-desktop
 ## 2. Summit Vitals
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-vitals-1.3.3.plasmoid`
+- **File:** `summit-vitals-1.3.4.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, plasmoid, system-monitor, glass
@@ -98,7 +98,7 @@ The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL-3.0: https
 ## 3. Summit Claude Usage
 
 - **Category:** Plasma 6 Monitoring
-- **File:** `summit-claude-usage-1.3.3.plasmoid`
+- **File:** `summit-claude-usage-1.3.4.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, claude, claude-code, glass
@@ -125,7 +125,7 @@ Not affiliated with or endorsed by Anthropic. The glass is Liquid Glass by Jack 
 ## 4. Summit Projects
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-projects-1.3.3.plasmoid`
+- **File:** `summit-projects-1.3.4.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, git, developer, glass
@@ -148,7 +148,7 @@ Needs git. The glass is Liquid Glass by Jack Faith (jaxparrow07), used under GPL
 ## 5. Summit GitHub
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-github-1.3.3.plasmoid`
+- **File:** `summit-github-1.3.4.plasmoid`
 - **Original or Modification:** Modification
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, github, pull-requests, glass
@@ -173,7 +173,7 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 ## 6. Summit Wallpapers
 
 - **Category:** Plasma 6 Applets
-- **File:** `summit-wallpapers-1.3.3.plasmoid`
+- **File:** `summit-wallpapers-1.3.4.plasmoid`
 - **Original or Modification:** Original
 - **Licence:** GPLv3
 - **Tags:** plasma6, widget, wallpaper, wallhaven, panel
@@ -184,7 +184,7 @@ Needs the GitHub CLI (gh auth login). The glass is Liquid Glass by Jack Faith (j
 **Description:**
 
 ```text
-A wallpaper gallery for the panel or the desktop: your library plus endless top-rated Wallhaven photos at your screen's resolution.
+A wallpaper gallery for the panel or the desktop: your library plus endless top-rated Wallhaven pictures, 4K first, in 31 topics or by search.
 
 Click the panel icon for a gallery of ~/Pictures/Wallpapers; click a picture to use it on the desktop and lock screen. Scroll on the icon to step through the library without opening anything, middle-click for a random one.
 
@@ -223,7 +223,7 @@ A cool, low-glare dark scheme: graphite surfaces (#171c23, #1d232c, #28313d), so
 ## 8. Summit Glass (Plasma style)
 
 - **Category:** Plasma Themes
-- **File:** `summit-glass-1.3.3.tar.gz`
+- **File:** `summit-glass-1.3.4.tar.gz`
 - **Original or Modification:** leave blank
 - **Licence:** LGPLv2
 - **Tags:** plasma-style, glass, translucent, blur, panel

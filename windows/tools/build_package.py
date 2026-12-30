@@ -35,7 +35,7 @@ PYTHON = "3.13.17"                 # the python.org release the venv uses too
 PYSIDE = "6.12.1"
 # The Store takes each package version once. Raise this to send another package of the same Summit version, and put
 # it back to 0 when VERSION goes up: Summit 1.3.3 with REVISION 1 is package 1.3.301.0.
-REVISION = 2
+REVISION = 0
 OUT = HERE / "build" / "package"
 CACHE = HERE / "build" / "cache"
 

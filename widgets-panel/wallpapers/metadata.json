@@ -9,13 +9,13 @@
         ],
         "BugReportUrl": "https://github.com/VicegerentPrince/summit-desktop/issues",
         "Category": "Multimedia",
-        "Description": "A wallpaper gallery for the panel, or a glass card on the desktop: your library plus endless top-rated Wallhaven photos at your screen's resolution; scroll to cycle; optional accent colour from each wallpaper",
+        "Description": "A wallpaper gallery for the panel, or a glass card on the desktop: your library plus the most liked pictures on Wallhaven, 4K first, in 31 topics or by search; scroll to cycle; optional accent colour from each wallpaper",
         "EnabledByDefault": true,
         "Icon": "preferences-desktop-wallpaper",
         "Id": "summit.wallpapers",
         "License": "GPL-3.0",
         "Name": "Summit Wallpapers",
-        "Version": "1.3.3",
+        "Version": "1.3.4",
         "Website": "https://github.com/VicegerentPrince/summit-desktop"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
